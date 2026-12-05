@@ -24,12 +24,13 @@ export const PALETTE_SCHEMA = defineSchema({
   hueShift: {
     kind: 'rate',
     label: 'Hue rotation',
+    // Opt-in (0 by default): any steady rotation drifts every palette away from its identity
+    // (Ice turns pink within a minute), so presets enable it deliberately.
     hint: 'Degrees per second around the colour wheel (OKLCh): the hue leaves the palette.',
     advanced: true,
     min: -30,
     max: 30,
-    default: 2,
-    mod: { source: 'energy', amount: 0.1 },
+    default: 0,
   },
   spread: {
     kind: 'number',

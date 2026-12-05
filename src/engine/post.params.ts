@@ -44,11 +44,13 @@ export const POST_SCHEMA = defineSchema({
   trails: {
     kind: 'number',
     label: 'Trails',
+    // Low by default: trails are a max() with the previous frame, so long trails stack copies of
+    // fast thin elements (rings, spinning bars) into contour lines.
     hint: 'Afterglow length (0 = off).',
     min: 0,
     max: 0.95,
     step: 0.01,
-    default: 0.35,
+    default: 0.1,
   },
   chromatic: {
     kind: 'number',

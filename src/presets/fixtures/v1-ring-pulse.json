@@ -1,0 +1,175 @@
+{
+  "format": "visualizer-preset",
+  "version": 1,
+  "name": "Ring Pulse",
+  "seed": 2083192834,
+  "layers": [
+    {
+      "uid": "aurora",
+      "variant": "background.aurora",
+      "enabled": true,
+      "state": {
+        "values": {
+          "opacity": 1,
+          "blend": "normal",
+          "paletteShift": 0,
+          "warp": 1.2,
+          "brightness": 0.2,
+          "flow": 0.06,
+          "colorPos": 0.2,
+          "scale": 1.3
+        },
+        "mods": {
+          "warp": {
+            "source": "energy",
+            "amount": 0.3
+          },
+          "brightness": {
+            "source": "level",
+            "amount": 0.15
+          },
+          "flow": {
+            "source": "energy",
+            "amount": 0.25
+          },
+          "colorPos": {
+            "source": "brightness",
+            "amount": 0.25
+          }
+        }
+      }
+    },
+    {
+      "uid": "ring",
+      "variant": "spectrum.ringWave",
+      "enabled": true,
+      "state": {
+        "values": {
+          "opacity": 1,
+          "blend": "add",
+          "paletteShift": 0,
+          "amplitude": 0.16,
+          "radius": 0.38,
+          "lineWidth": 1.6,
+          "rotation": 0.02,
+          "trigger": "kick",
+          "echoes": 4,
+          "symmetry": "1"
+        },
+        "mods": {
+          "amplitude": {
+            "source": "level",
+            "amount": 0.35
+          },
+          "radius": {
+            "source": "bass",
+            "amount": 0.1
+          },
+          "lineWidth": {
+            "source": "high",
+            "amount": 0.25
+          },
+          "rotation": {
+            "source": "energy",
+            "amount": 0.2
+          }
+        }
+      }
+    },
+    {
+      "uid": "sparks",
+      "variant": "particles.kickBursts",
+      "enabled": true,
+      "state": {
+        "values": {
+          "opacity": 1,
+          "blend": "add",
+          "paletteShift": 0,
+          "trigger": "snare",
+          "burst": 0.03,
+          "speed": 1.4,
+          "drag": 1,
+          "life": 1.8,
+          "turbulence": 0.9,
+          "sparkle": 0.15,
+          "size": 1.5
+        },
+        "mods": {
+          "speed": {
+            "source": "energy",
+            "amount": 0.3
+          },
+          "turbulence": {
+            "source": "flux",
+            "amount": 0.4
+          },
+          "sparkle": {
+            "source": "hat",
+            "amount": 0.5
+          },
+          "size": {
+            "source": "bass",
+            "amount": 0.15
+          }
+        }
+      }
+    }
+  ],
+  "post": {
+    "values": {
+      "exposure": 1,
+      "bloomStrength": 0.9,
+      "bloomRadius": 0.5,
+      "bloomThreshold": 0.9,
+      "trails": 0,
+      "chromatic": 0.08,
+      "saturation": 1.15,
+      "vignette": 0.35,
+      "grain": 0.05
+    },
+    "mods": {
+      "bloomStrength": {
+        "source": "energy",
+        "amount": 0.15
+      },
+      "chromatic": {
+        "source": "kick",
+        "amount": 0.25
+      }
+    }
+  },
+  "palette": {
+    "source": "library",
+    "libraryId": "ice",
+    "custom": null,
+    "state": {
+      "values": {
+        "shift": 0,
+        "drift": 0.3,
+        "hueShift": 0,
+        "spread": 1,
+        "saturation": 1,
+        "brightness": 1,
+        "flash": 0
+      },
+      "mods": {
+        "shift": {
+          "source": "brightness",
+          "amount": 0.2
+        },
+        "drift": {
+          "source": "snare",
+          "amount": 0.3
+        },
+        "brightness": {
+          "source": "level",
+          "amount": 0.1
+        },
+        "flash": {
+          "source": "kick",
+          "amount": 0.25
+        }
+      }
+    }
+  }
+}
