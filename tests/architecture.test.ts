@@ -1,5 +1,6 @@
 // Architecture guard: import boundaries, forbidden tokens and limit relations, checked by scanning
 // the repo. Biome only bans globally forbidden imports; every per-folder rule lives here.
+// Catalog ↔ registry checks need client (DOM-typed) modules: see src/layers/catalog.test.ts.
 import { existsSync, readdirSync, readFileSync } from 'node:fs';
 import { join, posix, relative, sep } from 'node:path';
 import { fileURLToPath } from 'node:url';
