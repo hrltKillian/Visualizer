@@ -80,7 +80,7 @@ choices, spike results and measured numbers. Change a decision by adding a new e
 
 ## Spike results (2026-12-05, MacBook M4, Chrome 156, DPR 2)
 
-### Spike A — rendering (`spikes/render.*`)
+### Spike A — rendering (`spikes/render.*`, deleted in Phase 1)
 
 - **Validated:** one pass per layer (own Scene + Camera) → TSL compositor (blend mode and opacity
   as uniforms: changing them never recompiles, worst frame 18.5 ms) → permanent 2-slot crossfade
@@ -154,3 +154,57 @@ choices, spike results and measured numbers. Change a decision by adding a new e
   needs a DOM.
 - **Decision:** keep the `*.params.ts` split (SRP and the architecture boundary), knowing it is not
   required for testability. No module may create a renderer or canvas at import time.
+
+## 2026-12-05 — Phase 1 decisions
+
+- **Flash limiter counts flashes, not events.** Events within 50 ms (`COINCIDENT_S`) of a counted
+  flash's start join that flash for free; at most 3 flashes start in any 1 s window (WCAG 2.3.1).
+  Counting every source separately left an unmusical safe view (on the 128 BPM demo: snares
+  54 → 5, beats 137 → 12), because a kick, an on-beat hat and the beat are one visible flash.
+- **Hit window = (previous sample time, t].** Not `(t − dt, t]`: time is frozen while paused and
+  during the export hold while `dt` keeps running, so the latter re-fired the same event every
+  frame. Identical under a fixed-step clock.
+- **Analysis frame convention: frame `i` is at time `i · hop`.** Phase 2's STFT must centre frame
+  `i` on `i · hop` (pad `FFT_SIZE / 2`), or every feature is late by up to ~32 ms.
+- **`TrackStats.fluxMean` needs a fixed reference in Phase 2:** the mean of the track-normalised
+  flux curve is low for every track (0.034 on the demo), so the Auto profile's "low flux" rule
+  only discriminates once Phase 2 computes it against a fixed scale (or recalibrates
+  `CALM_MAX_FLUX_MEAN`).
+- **Select params feed FLOAT uniforms** holding the option index (`u.mode.equal(1)`, `.toInt()`),
+  so `LayerContext.u` stays one homogeneous `Record<string, UniformNode<'float'>>`.
+- **`historyAt` assumes the fixed 10 ms hop** (`ANALYSIS_HOP_S`); `createHistoryTexture` throws on
+  any other hop, so the demo track and Phase 2's analysis must use it.
+- **Typed TSL nodes in the layer contract.** `SharedNodes`, `LayerContext.palette` and
+  `LayerContext.u` carry `@types/three` node types (`Node<'float'>`, `UniformArrayNode<'vec4'>`,
+  `UniformNode<'float'>`...): an untyped `Node` exposes no TSL operators in r187's types.
+- **Never chain nested `select()` over large expressions:** TSL regenerates the inputs in each
+  branch (the first compositor produced 5 MB of WGSL and a 1.35 s compile). Reusable logic is an
+  `Fn` with a layout (`blendLayer`: 14.6 KB, ~130 ms prepare for 4 layers).
+- **`Actions` grows by group, one per phase** (`PresetActions & SettingsActions & ViewActions` in
+  Phase 1; Phase 2 adds `PlaybackActions`, Phase 4 `LibraryActions`, Phase 7 `QueueActions`,
+  Phase 8 `ExportActions`), so no phase implements actions whose modules do not exist yet.
+- **Palette validation lives in `color/`:** `isHexColor` (oklab.ts) and `MIN/MAX_PALETTE_STOPS`
+  (palettes.ts) are the single rules used by preset sanitize, the palette editor and storage.
+- **Defaults tuned on screen:** `post.trails` defaults to 0.1 (it was 0.35): trails are a `max()`
+  with the previous frame, so long trails stack copies of fast thin elements (rings, spinning
+  bars) into contour lines. `palette.hueShift` defaults to 0 with no modulation (it was "low,
+  ← energy"): any steady rotation drifts every palette away from its identity (Ice turned pink
+  within a minute), so presets opt in deliberately.
+- **TSL `Loop` and `If` only work inside an `Fn(() => ...)()`:** outside one they find no current
+  stack and throw while the graph is built.
+- **Shared layer helpers live in `src/layers/`:** `quads.ts` (instanced quads with a positive
+  determinant) and `trigger.params.ts` (the remappable `trigger` select) serve several variants of
+  different types, so they sit beside `common.params.ts` rather than in one type's folder.
+- **`FrameContext` has no `motionDt`:** layers that integrate their own state (kickBursts) derive
+  it from successive `ctx.motion` values. Add it to the contract only if a second layer needs it.
+- **Catalog well-formedness is tested in `src/layers/catalog.test.ts`** (registry ↔ catalog parity,
+  defaults within bounds, valid modulation sources), not in `tests/architecture.test.ts`, which
+  stays free of DOM types.
+- **Shortcuts ignore key repeats.** Phase 2's held keys (seek, volume) need an opt-in
+  `ShortcutMatch.repeat`. The `is-pseudo-fullscreen` body class (fallback when the Fullscreen API
+  is refused) gets its styles with the Phase 2 UI.
+- **Browser check (M4, Chrome, DPR 2, 779×775):** Halo and Ring Pulse at 60 fps, 1.0–1.5 ms CPU,
+  20 draw calls at 2.4 Mpx. Preset crossfade and Max ↔ Low quality switches: worst frame 17.7 ms
+  (no hitch). `?webgl` looks the same at 60 fps; a forced context loss recreates the renderer and
+  canvas in place and keeps rendering. Portrait viewports resize sharply. The fullscreen key could
+  not be checked in the desktop app's browser pane, which never settles `requestFullscreen()`.

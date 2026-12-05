@@ -399,7 +399,7 @@ Changer de profil prend quelques millisecondes, sans ré-analyse.
   | bloomStrength  | 0,9           | ← energy +0,15        |
   | bloomRadius    | 0,5           | —                     |
   | bloomThreshold | 0,9           | —                     |
-  | trails         | 0,35          | —                     |
+  | trails         | 0,1           | —                     |
   | chromatic      | 0,08 (motion) | ← kick +0,25          |
   | saturation     | 1,15          | —                     |
   | vignette       | 0,35          | —                     |
@@ -416,7 +416,7 @@ Changer de profil prend quelques millisecondes, sans ré-analyse.
   | ---------------------- | ---------------------------------------------------------------- | -------------- | --------------------- |
   | `shift`                | position dans la palette                                         | 0..1           | ← brightness +0,20    |
   | `drift` (rate)         | dérive, un pas de teinte doux à chaque snare                     | défaut 0,3     | ← snare +0,30         |
-  | `hueShift` (rate, °/s) | rotation de teinte OKLCh : la teinte sort vraiment de la palette | défaut faible  | ← energy              |
+  | `hueShift` (rate, °/s) | rotation de teinte OKLCh : la teinte sort vraiment de la palette | défaut 0       | —                     |
   | `spread`               | étalement                                                        | —              | —                     |
   | `saturation`           | saturation                                                       | —              | —                     |
   | `brightness`           | luminosité                                                       | —              | ← level +0,10         |
