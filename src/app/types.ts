@@ -44,8 +44,34 @@ export interface AppState {
   ui: UiState;
 }
 
-/** The ONLY way UI modules change anything. */
-export interface Actions {
+// The ONLY way UI modules change anything. Grouped by the phase that delivers them: each phase
+// adds its group to the `Actions` alias below (additive, no existing group changes).
+
+/** Phase 1 */
+export interface PresetActions {
+  applyPreset(idOrPreset: string | Preset): void;
+  nextPreset(): void;
+  prevPreset(): void;
+  editPreset(edit: (preset: Preset) => Preset): void;
+}
+
+/** Phase 1 */
+export interface SettingsActions {
+  setSetting<K extends keyof Settings>(key: K, value: Settings[K]): void;
+}
+
+/** Phase 1 (fullscreen and help land with Phase 2's platform and help overlay) */
+export interface ViewActions {
+  toggleUi(): void;
+  toggleDrawer(): void;
+  togglePanel(): void;
+  toggleHelp(): void;
+  closeOverlay(): void;
+  toggleFullscreen(): void;
+}
+
+/** Phase 2 (YouTube sources in Phase 3) */
+export interface PlaybackActions {
   load(source: TrackSource): void;
   cancelLoad(): void;
   togglePlay(): void;
@@ -55,10 +81,10 @@ export interface Actions {
   nudgeVolume(delta: number): void;
   toggleMute(): void;
   nudgeAvOffset(deltaMs: number): void;
-  applyPreset(idOrPreset: string | Preset): void;
-  nextPreset(): void;
-  prevPreset(): void;
-  editPreset(edit: (preset: Preset) => Preset): void;
+}
+
+/** Phase 4 */
+export interface LibraryActions {
   savePreset(): void;
   savePresetAs(name: string): void;
   renamePreset(id: string, name: string): void;
@@ -68,23 +94,27 @@ export interface Actions {
   importFile(file: File): void;
   exportPresets(ids: readonly string[] | 'all'): void;
   copyShareLink(): void;
-  setSetting<K extends keyof Settings>(key: K, value: Settings[K]): void;
   nextPalette(): void;
   savePalette(name: string): void;
+}
+
+/** Phase 7 (deleteHistory with Phase 3's Recent row) */
+export interface QueueActions {
   enqueue(source: TrackSource): void;
   playNext(): void;
   dequeue(index: number): void;
   moveInQueue(from: number, to: number): void;
   deleteHistory(id: VideoId): void;
-  toggleFullscreen(): void;
-  toggleUi(): void;
-  toggleDrawer(): void;
-  togglePanel(): void;
-  toggleHelp(): void;
-  closeOverlay(): void;
+}
+
+/** Phase 8 */
+export interface ExportActions {
   startExport(options: ExportOptions): void;
   cancelExport(): void;
 }
+
+/** The actions available so far: widened by one `& Group` per phase. */
+export type Actions = PresetActions & SettingsActions & ViewActions;
 
 /** Runs inside frameStep after sampling and before rendering. The Director lands here (Phase 9). */
 export type FrameHook = (tick: Tick, frame: Readonly<FeatureFrame>) => void;
