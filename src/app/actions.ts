@@ -1,23 +1,35 @@
-// The only mutators of the store (Phase 1 groups: presets, settings, view).
+// The only mutators of the store (presets, settings, view, playback). Playback commands go to the
+// session and the player; the player's own events come back through playerSync.
+import type { Player } from '../audio/types.ts';
+import { clamp } from '../core/math.ts';
 import type { Store } from '../core/types.ts';
 import { sanitizeValues } from '../params/sanitize.ts';
 import type { BuiltinPreset } from '../presets/builtins.ts';
 import { sanitizePreset } from '../presets/sanitize.ts';
 import type { Preset } from '../presets/types.ts';
-import { SETTINGS_SCHEMA } from './settings.ts';
-import type { Actions, AppState, UiState } from './types.ts';
+import { SETTINGS_SCHEMA, type Settings } from './settings.ts';
+import { removeToast } from './toasts.ts';
+import type { Actions, AppState, Session, UiState } from './types.ts';
 
 export interface ActionsDeps {
   store: Store<AppState>;
   /** Cycled by next/prevPreset, in this order. */
   builtins: readonly BuiltinPreset[];
   fullscreen: { toggle(): void };
+  session: Session;
+  player: Pick<Player, 'play' | 'pause' | 'seek' | 'paused' | 'mediaTime' | 'duration'>;
 }
 
 /** Overlays Escape closes, the topmost first. */
 const OVERLAYS = ['help', 'panel', 'drawer'] as const;
 
-export function createActions({ store, builtins, fullscreen }: ActionsDeps): Actions {
+export function createActions({
+  store,
+  builtins,
+  fullscreen,
+  session,
+  player,
+}: ActionsDeps): Actions {
   // Copies: the store never aliases a builtin, and edits never mutate the state they read.
   const use = (preset: Preset, presetOriginId: string | null): void => {
     store.set({ preset: structuredClone(preset), presetOriginId, dirty: false });
@@ -41,6 +53,32 @@ export function createActions({ store, builtins, fullscreen }: ActionsDeps): Act
     setUi({ [key]: !store.get().ui[key] });
   };
 
+  function setSetting<K extends keyof Settings>(key: K, value: Settings[K]): void {
+    const { settings, muted } = store.get();
+    const next = sanitizeValues(SETTINGS_SCHEMA, { ...settings, [key]: value });
+    // Whichever control sets it (transport, panel, arrows), a non-zero volume leaves mute, even
+    // when unchanged: Up at full volume is still the obvious way out.
+    if (key === 'volume' && muted && next.volume > 0) store.set({ muted: false });
+    // Unchanged settings keep their identity: subscribers of the whole object stay quiet.
+    if (Object.is(next[key], settings[key])) return;
+    store.set({ settings: next });
+  }
+
+  // A track exists to play and seek once the session is ready; before that the demo runs.
+  const hasTrack = (): boolean => store.get().status === 'ready';
+
+  function seek(seconds: number): void {
+    if (!hasTrack()) return;
+    const position = clamp(seconds, 0, player.duration);
+    player.seek(position);
+    // The ~4 Hz position refresh would leave the seek bar behind the click.
+    store.set({ position });
+  }
+
+  function dismissError(): void {
+    store.set({ status: 'idle', error: null });
+  }
+
   return {
     applyPreset(idOrPreset) {
       if (typeof idOrPreset !== 'string') {
@@ -60,13 +98,7 @@ export function createActions({ store, builtins, fullscreen }: ActionsDeps): Act
       store.set({ preset: edited, dirty: true });
     },
 
-    setSetting(key, value) {
-      const { settings } = store.get();
-      const next = sanitizeValues(SETTINGS_SCHEMA, { ...settings, [key]: value });
-      // Unchanged settings keep their identity: subscribers of the whole object stay quiet.
-      if (Object.is(next[key], settings[key])) return;
-      store.set({ settings: next });
-    },
+    setSetting,
 
     toggleUi: () => flip('hidden'),
     toggleDrawer: () => flip('drawer'),
@@ -74,11 +106,46 @@ export function createActions({ store, builtins, fullscreen }: ActionsDeps): Act
     toggleHelp: () => flip('help'),
 
     closeOverlay() {
-      const { ui } = store.get();
+      const { ui, status } = store.get();
       const open = OVERLAYS.find((key) => ui[key]);
       if (open) setUi({ [open]: false });
+      else if (status === 'loading') session.cancel();
+      else if (status === 'error') dismissError();
     },
 
     toggleFullscreen: () => fullscreen.toggle(),
+
+    dismissToast(id) {
+      store.set((state) => ({ toasts: removeToast(state.toasts, id) }));
+    },
+
+    load(source) {
+      // Never rejects: failures land in state.error.
+      void session.load(source);
+    },
+
+    cancelLoad: () => session.cancel(),
+    retryLoad: () => session.retry(),
+    dismissError,
+
+    togglePlay() {
+      if (!hasTrack()) {
+        store.set({ playing: !store.get().playing });
+      } else if (player.paused) {
+        // `playing` follows the player's events (playerSync); only the autoplay verdict is ours.
+        void player.play().then((started) => store.set({ autoplayBlocked: !started }));
+      } else {
+        player.pause();
+      }
+    },
+
+    seek,
+    seekBy: (deltaSeconds) => seek(player.mediaTime() + deltaSeconds),
+
+    setVolume: (volume) => setSetting('volume', volume),
+    nudgeVolume: (delta) => setSetting('volume', store.get().settings.volume + delta),
+    toggleMute: () => store.set({ muted: !store.get().muted }),
+
+    nudgeAvOffset: (deltaMs) => setSetting('avOffsetMs', store.get().settings.avOffsetMs + deltaMs),
   };
 }

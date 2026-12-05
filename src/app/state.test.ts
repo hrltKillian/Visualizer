@@ -12,10 +12,13 @@ describe('initialState', () => {
 
     expect(state).toEqual({
       status: 'idle',
-      load: { step: null, progress: 0 },
+      load: { id: 0, kind: null, step: null, progress: 0 },
       error: null,
       track: null,
+      analysis: null,
       playing: true,
+      autoplayBlocked: false,
+      muted: false,
       position: 0,
       preset,
       presetOriginId: 'builtin:boot',
@@ -26,6 +29,7 @@ describe('initialState', () => {
       history: [],
       exporting: false,
       ui: { drawer: false, panel: false, help: false, hidden: false },
+      toasts: [],
     });
     expect(state.preset).toBe(preset);
     expect(state.settings).toBe(settings);

@@ -14,6 +14,21 @@ const builtin = (slug: string, seed: number): BuiltinPreset => ({
 
 const BUILTINS = [builtin('a', 1), builtin('b', 2), builtin('c', 3)] as const;
 
+function fakeSession() {
+  return { load: vi.fn(async () => undefined), cancel: vi.fn(), retry: vi.fn() };
+}
+
+function fakePlayer() {
+  return {
+    paused: true,
+    duration: 200,
+    mediaTime: vi.fn(() => 50),
+    play: vi.fn(async () => true),
+    pause: vi.fn(),
+    seek: vi.fn(),
+  };
+}
+
 function setup(presetOriginId: string | null = 'builtin:a') {
   const store = createStore(
     initialState({
@@ -23,9 +38,21 @@ function setup(presetOriginId: string | null = 'builtin:a') {
     }),
   );
   const fullscreen = { toggle: vi.fn() };
-  const actions = createActions({ store, builtins: BUILTINS, fullscreen });
-  return { store, actions, fullscreen };
+  const session = fakeSession();
+  const player = fakePlayer();
+  const actions = createActions({ store, builtins: BUILTINS, fullscreen, session, player });
+  return { store, actions, fullscreen, session, player };
 }
+
+/** A track loaded and analysed: playback actions drive the player. */
+function setupReady() {
+  const context = setup();
+  context.store.set({ status: 'ready' });
+  return context;
+}
+
+/** Lets promise handlers run. */
+const settle = (): Promise<void> => new Promise((resolve) => setTimeout(resolve, 0));
 
 describe('preset actions', () => {
   it('applies a builtin by id as a clean copy', () => {
@@ -84,7 +111,13 @@ describe('preset actions', () => {
         presetOriginId: null,
       }),
     );
-    const actions = createActions({ store, builtins: [], fullscreen: { toggle: vi.fn() } });
+    const actions = createActions({
+      store,
+      builtins: [],
+      fullscreen: { toggle: vi.fn() },
+      session: fakeSession(),
+      player: fakePlayer(),
+    });
     const before = store.get();
     actions.nextPreset();
     actions.prevPreset();
@@ -166,9 +199,200 @@ describe('view actions', () => {
     expect(store.get()).toBe(before);
   });
 
+  it('with no overlay open, Escape cancels a running load', () => {
+    const { store, actions, session } = setup();
+    store.set({
+      status: 'loading',
+      ui: { drawer: true, panel: false, help: false, hidden: false },
+    });
+    actions.closeOverlay();
+    expect(session.cancel).not.toHaveBeenCalled();
+    actions.closeOverlay();
+    expect(session.cancel).toHaveBeenCalledOnce();
+  });
+
+  it('with no overlay open, Escape dismisses the error card', () => {
+    const { store, actions } = setup();
+    store.set({ status: 'error', error: { code: 'DECODE_FAILED' } });
+    actions.closeOverlay();
+    expect(store.get()).toMatchObject({ status: 'idle', error: null });
+  });
+
+  it('Escape does nothing else while idle or playing', () => {
+    for (const status of ['idle', 'ready'] as const) {
+      const { store, actions, session } = setup();
+      store.set({ status });
+      const before = store.get();
+      actions.closeOverlay();
+      expect(store.get()).toBe(before);
+      expect(session.cancel).not.toHaveBeenCalled();
+    }
+  });
+
   it('delegates fullscreen to the platform', () => {
     const { actions, fullscreen } = setup();
     actions.toggleFullscreen();
     expect(fullscreen.toggle).toHaveBeenCalledOnce();
+  });
+
+  it('dismisses a toast by id', () => {
+    const { store, actions } = setup();
+    store.set({
+      toasts: [
+        { id: 1, title: 'a' },
+        { id: 2, title: 'b' },
+      ],
+    });
+    actions.dismissToast(1);
+    expect(store.get().toasts).toEqual([{ id: 2, title: 'b' }]);
+  });
+});
+
+describe('load actions', () => {
+  it('delegates load, cancel and retry to the session', () => {
+    const { actions, session } = setup();
+    const source = { kind: 'file', file: {} as File } as const;
+    actions.load(source);
+    actions.cancelLoad();
+    actions.retryLoad();
+    expect(session.load).toHaveBeenCalledExactlyOnceWith(source);
+    expect(session.cancel).toHaveBeenCalledOnce();
+    expect(session.retry).toHaveBeenCalledOnce();
+  });
+
+  it('dismisses the error back to the landing screen', () => {
+    const { store, actions } = setup();
+    store.set({ status: 'error', error: { code: 'UNSUPPORTED_FILE' } });
+    actions.dismissError();
+    expect(store.get()).toMatchObject({ status: 'idle', error: null });
+  });
+});
+
+describe('togglePlay', () => {
+  it('freezes and resumes the demo without a track, leaving the player alone', () => {
+    const { store, actions, player } = setup();
+    actions.togglePlay();
+    expect(store.get().playing).toBe(false);
+    actions.togglePlay();
+    expect(store.get().playing).toBe(true);
+    expect(player.play).not.toHaveBeenCalled();
+    expect(player.pause).not.toHaveBeenCalled();
+  });
+
+  it('plays a paused track and records the autoplay verdict', async () => {
+    const { store, actions, player } = setupReady();
+    player.play.mockResolvedValueOnce(false);
+    actions.togglePlay();
+    await settle();
+    expect(store.get().autoplayBlocked).toBe(true);
+    actions.togglePlay();
+    await settle();
+    expect(player.play).toHaveBeenCalledTimes(2);
+    expect(store.get().autoplayBlocked).toBe(false);
+  });
+
+  it('pauses a playing track; `playing` itself follows the player events', () => {
+    const { store, actions, player } = setupReady();
+    player.paused = false;
+    actions.togglePlay();
+    expect(player.pause).toHaveBeenCalledOnce();
+    expect(player.play).not.toHaveBeenCalled();
+    expect(store.get().playing).toBe(true);
+  });
+});
+
+describe('seek', () => {
+  it('seeks the player, clamped to the track, and shows the position at once', () => {
+    const { store, actions, player } = setupReady();
+    actions.seek(42.5);
+    expect(player.seek).toHaveBeenLastCalledWith(42.5);
+    expect(store.get().position).toBe(42.5);
+    actions.seek(-3);
+    expect(player.seek).toHaveBeenLastCalledWith(0);
+    actions.seek(900);
+    expect(player.seek).toHaveBeenLastCalledWith(200);
+    expect(store.get().position).toBe(200);
+  });
+
+  it('seeks relative to the media time', () => {
+    const { actions, player } = setupReady();
+    actions.seekBy(5);
+    expect(player.seek).toHaveBeenLastCalledWith(55);
+    actions.seekBy(-30);
+    expect(player.seek).toHaveBeenLastCalledWith(20);
+    player.mediaTime.mockReturnValue(190);
+    actions.seekBy(30);
+    expect(player.seek).toHaveBeenLastCalledWith(200);
+  });
+
+  it('does nothing without a track', () => {
+    const { store, actions, player } = setup();
+    actions.seek(10);
+    actions.seekBy(5);
+    expect(player.seek).not.toHaveBeenCalled();
+    expect(store.get().position).toBe(0);
+  });
+});
+
+describe('volume and AV offset', () => {
+  it('sets the volume through the settings schema', () => {
+    const { store, actions } = setup();
+    actions.setVolume(0.25);
+    expect(store.get().settings.volume).toBe(0.25);
+    actions.setVolume(3);
+    expect(store.get().settings.volume).toBe(1);
+  });
+
+  it('unmutes when the volume goes above zero, not at zero', () => {
+    const { store, actions } = setup();
+    store.set({ muted: true });
+    actions.setVolume(0);
+    expect(store.get().muted).toBe(true);
+    actions.setVolume(0.5);
+    expect(store.get().muted).toBe(false);
+  });
+
+  it('unmutes from every volume writer: the panel row (setSetting) and the arrows', () => {
+    const { store, actions } = setup();
+    store.set({ muted: true });
+    actions.setSetting('volume', 0.4);
+    expect(store.get().muted).toBe(false);
+    // Up at full volume leaves the setting unchanged, yet still leaves mute.
+    actions.setSetting('volume', 1);
+    store.set({ muted: true });
+    actions.nudgeVolume(0.05);
+    expect(store.get().muted).toBe(false);
+    // Other settings never touch mute.
+    store.set({ muted: true });
+    actions.setSetting('avOffsetMs', 30);
+    expect(store.get().muted).toBe(true);
+  });
+
+  it('nudges the volume from the current setting, within 0..1', () => {
+    const { store, actions } = setup();
+    actions.setVolume(0.5);
+    actions.nudgeVolume(0.05);
+    expect(store.get().settings.volume).toBeCloseTo(0.55, 12);
+    actions.nudgeVolume(-1);
+    expect(store.get().settings.volume).toBe(0);
+  });
+
+  it('toggles mute without touching the volume setting', () => {
+    const { store, actions } = setup();
+    const { volume } = store.get().settings;
+    actions.toggleMute();
+    expect(store.get().muted).toBe(true);
+    actions.toggleMute();
+    expect(store.get().muted).toBe(false);
+    expect(store.get().settings.volume).toBe(volume);
+  });
+
+  it('nudges the AV offset in ms, clamped to the schema range', () => {
+    const { store, actions } = setup();
+    actions.nudgeAvOffset(10);
+    actions.nudgeAvOffset(10);
+    expect(store.get().settings.avOffsetMs).toBe(20);
+    actions.nudgeAvOffset(-1000);
+    expect(store.get().settings.avOffsetMs).toBe(-250);
   });
 });

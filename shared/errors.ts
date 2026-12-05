@@ -132,7 +132,7 @@ export const ERROR_TEXT: Readonly<Record<ErrorCode, ErrorText>> = {
   },
   UNSUPPORTED_FILE: {
     title: 'Unsupported file',
-    message: 'Drop an audio file (MP3, WAV, FLAC, M4A, OGG, WebM) or a .json preset.',
+    message: 'Drop an audio file (MP3, WAV, FLAC, M4A, OGG, WebM).',
     action: { kind: 'back' },
   },
   DECODE_FAILED: {
