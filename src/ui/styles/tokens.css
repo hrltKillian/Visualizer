@@ -1,0 +1,53 @@
+/* Design tokens: the single source of the app's visual language (see docs/ARCHITECTURE.md §11). */
+:root {
+  --bg: #07070b;
+  --glass: rgba(18, 18, 26, 0.55);
+  --glass-blur: blur(18px) saturate(140%);
+  --hairline: rgba(255, 255, 255, 0.08);
+  --text: #f2f2f7;
+  --muted: #9a9aad;
+  --accent: #8b7bff; /* bound at runtime to the resolved palette accent */
+
+  --radius-s: 12px;
+  --radius-m: 16px;
+  --radius-l: 22px;
+
+  --font: system-ui, -apple-system, "SF Pro Text", sans-serif;
+  --fs-xs: 12px;
+  --fs-s: 13px;
+  --fs-m: 15px;
+  --fs-l: 28px;
+
+  --ease: cubic-bezier(0.2, 0.8, 0.2, 1);
+  --dur-fast: 160ms;
+  --dur: 240ms;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  :root {
+    --dur-fast: 0ms;
+    --dur: 0ms;
+  }
+}
+
+html,
+body {
+  margin: 0;
+  height: 100%;
+  background: var(--bg);
+  color: var(--text);
+  font-family: var(--font);
+  font-size: var(--fs-m);
+}
+
+#app,
+#stage {
+  position: fixed;
+  inset: 0;
+}
+
+#ui {
+  position: fixed;
+  inset: 0;
+  pointer-events: none;
+}

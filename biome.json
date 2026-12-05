@@ -1,0 +1,44 @@
+{
+  "$schema": "./node_modules/@biomejs/biome/configuration_schema.json",
+  "vcs": { "enabled": true, "clientKind": "git", "useIgnoreFile": true },
+  "files": { "includes": ["**", "!**/dist", "!**/coverage", "!pnpm-lock.yaml"] },
+  "formatter": {
+    "enabled": true,
+    "indentStyle": "space",
+    "indentWidth": 2,
+    "lineWidth": 100
+  },
+  "javascript": {
+    "formatter": { "quoteStyle": "single", "trailingCommas": "all", "semicolons": "always" }
+  },
+  "linter": {
+    "enabled": true,
+    "rules": {
+      "preset": "recommended",
+      "suspicious": { "noExplicitAny": "error" },
+      "style": {
+        "useImportType": "error",
+        "useConst": "error",
+        "noNonNullAssertion": "warn",
+        "noRestrictedImports": {
+          "level": "error",
+          "options": {
+            "paths": {
+              "three": "Import from 'three/webgpu' (never mix 'three' with 'three/webgpu').",
+              "three/webgpu": {
+                "importNames": ["WebGLRenderer"],
+                "message": "WebGPURenderer only: it falls back to WebGL2 by itself."
+              },
+              "three/tsl": {
+                "importNames": ["time", "deltaTime", "frameId"],
+                "message": "Non-deterministic: use the engine's shared time/motion uniforms."
+              },
+              "three/addons/tsl/display/FilmNode.js": "Reads TSL time (non-deterministic): use grainDither from gpu/tsl/post.ts.",
+              "three/addons/tsl/display/AfterImageNode.js": "No reset and a hard 0.1 mask: use the trail node from gpu/tsl/post.ts."
+            }
+          }
+        }
+      }
+    }
+  }
+}
