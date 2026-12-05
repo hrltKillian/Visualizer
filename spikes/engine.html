@@ -1,0 +1,42 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <meta name="color-scheme" content="dark" />
+    <title>Phase 1 harness: engine</title>
+    <style>
+      html,
+      body {
+        margin: 0;
+        height: 100%;
+        overflow: hidden;
+        background: #000;
+      }
+
+      #stage {
+        position: fixed;
+        inset: 0;
+      }
+
+      #hud {
+        position: fixed;
+        top: 8px;
+        left: 8px;
+        z-index: 1;
+        padding: 6px 8px;
+        border-radius: 4px;
+        background: rgb(0 0 0 / 0.6);
+        color: #d6d9e0;
+        font: 12px/1.45 ui-monospace, Menlo, monospace;
+        white-space: pre;
+        pointer-events: none;
+      }
+    </style>
+  </head>
+  <body>
+    <div id="stage"></div>
+    <div id="hud">initialising engine…</div>
+    <script type="module" src="./engine.ts"></script>
+  </body>
+</html>
