@@ -103,6 +103,7 @@ function fakeActions(): FakeActions {
     closeOverlay: vi.fn(),
     toggleFullscreen: vi.fn(),
     dismissToast: vi.fn(),
+    notify: vi.fn(),
     load: vi.fn(),
     cancelLoad: vi.fn(),
     retryLoad: vi.fn(),
@@ -114,6 +115,8 @@ function fakeActions(): FakeActions {
     nudgeVolume: vi.fn(),
     toggleMute: vi.fn(),
     nudgeAvOffset: vi.fn(),
+    deleteHistory: vi.fn(),
+    refreshBackend: vi.fn(),
   };
 }
 

@@ -27,6 +27,7 @@ describe('initialState', () => {
       coverPalette: null,
       queue: [],
       history: [],
+      backend: { status: 'unknown' },
       exporting: false,
       ui: { drawer: false, panel: false, help: false, hidden: false },
       toasts: [],

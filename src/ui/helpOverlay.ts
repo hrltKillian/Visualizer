@@ -89,7 +89,10 @@ export function createHelpOverlay(shortcuts: readonly Shortcut[]): Mount {
         returnFocus = document.activeElement instanceof HTMLElement ? document.activeElement : null;
         close.focus({ preventScroll: true });
       } else if (backdrop.contains(document.activeElement)) {
-        returnFocus?.focus({ preventScroll: true });
+        // Not back into a text field (the landing's link field): it would swallow the shortcuts
+        // the help just listed.
+        if (returnFocus?.matches('input, textarea')) (document.activeElement as HTMLElement).blur();
+        else returnFocus?.focus({ preventScroll: true });
       }
     };
 

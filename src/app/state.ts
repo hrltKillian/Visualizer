@@ -28,6 +28,7 @@ export function initialState({ settings, preset, presetOriginId }: InitialStateO
     coverPalette: null,
     queue: [],
     history: [],
+    backend: { status: 'unknown' },
     exporting: false,
     ui: { drawer: false, panel: false, help: false, hidden: false },
     toasts: [],

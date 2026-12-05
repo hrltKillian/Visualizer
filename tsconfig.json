@@ -18,5 +18,5 @@
     "skipLibCheck": true
   },
   "include": ["src", "shared", "spikes"],
-  "exclude": ["spikes/**/*.node.ts", "spikes/**/*.test.ts"]
+  "exclude": ["spikes/**/*.test.ts"]
 }

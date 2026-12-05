@@ -1,7 +1,7 @@
 // The whole offline analysis of one decoded track: STFT → track-relative curves and spectrum →
 // onsets → beat grid → stats, assembled into the FeatureTimeline the runtime sampler reads.
 import { AUDIBLE_LEVEL_DB } from './bands.ts';
-import { beatEnvelope, beatGrid } from './beats.ts';
+import { beatGrid } from './beats.ts';
 import {
   brightness,
   mapAudiblePercentiles,
@@ -67,12 +67,8 @@ export function analyzeTrack(
     envelopes[id] = onsetEnvelope(frames.detectorFlux[id], hop);
     onsets[id] = pickOnsets(envelopes[id], hop, id, curves.bass);
   }
-  const beats = beatGrid(
-    beatEnvelope(envelopes, onsetEnvelope(frames.flux, hop)),
-    hop,
-    onsets.kick,
-    curves.bass,
-  );
+  const bands = [...HIT_IDS.map((id) => envelopes[id]), onsetEnvelope(frames.flux, hop)];
+  const beats = beatGrid(bands, hop, onsets.kick, curves.bass);
   const stats = trackStats({ duration, hop, frames, level: curves.level, onsets, beats });
   for (const times of [...HIT_IDS.map((id) => onsets[id].times), beats.times]) {
     delay(times, NOVELTY_LEAD_S, duration);

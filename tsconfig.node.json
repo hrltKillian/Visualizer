@@ -17,12 +17,5 @@
     "noFallthroughCasesInSwitch": true,
     "skipLibCheck": true
   },
-  "include": [
-    "server",
-    "shared",
-    "tests",
-    "vite.config.ts",
-    "spikes/**/*.node.ts",
-    "spikes/**/*.test.ts"
-  ]
+  "include": ["server", "shared", "tests", "vite.config.ts", "spikes/**/*.test.ts"]
 }

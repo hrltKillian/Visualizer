@@ -1,6 +1,6 @@
 // Loading card (status 'loading'): the steps of the running load (pending, active with its
-// progress, done) with their elapsed times, the track title once known, Cancel, and an aria-live
-// announcement per step.
+// progress, done) with their elapsed times, the track's thumbnail and title once known, Cancel,
+// and an aria-live announcement per step.
 import './styles/loading.css';
 import type { LoadState } from '../app/types.ts';
 import { LOAD_STEPS, type LoadStep } from '../audio/types.ts';
@@ -107,14 +107,18 @@ function stepRow(step: LoadStep): StepRow {
 
 export const mountLoading: Mount = (root, store, actions) => {
   const title = el('p', { class: 'loading-title' });
+  const thumb = el('div', { class: 'loading-thumb', attrs: { hidden: true } });
   const list = el('ol', { class: 'loading-steps' });
   const card = el(
     'section',
     { class: 'loading card glass fade', attrs: { 'aria-label': 'Loading' } },
     [
       el('header', { class: 'loading-head' }, [
-        el('p', { class: 'loading-eyebrow', text: 'Loading' }),
-        title,
+        thumb,
+        el('div', { class: 'loading-head-text' }, [
+          el('p', { class: 'loading-eyebrow', text: 'Loading' }),
+          title,
+        ]),
       ]),
       list,
       el(
@@ -130,6 +134,23 @@ export const mountLoading: Mount = (root, store, actions) => {
   );
   // Outside the card, which is inert while hidden: a live region must exist before it speaks.
   const live = el('p', { class: 'visually-hidden', attrs: { role: 'status' } });
+
+  // A YouTube track's thumbnail, once its info is known. Swapped only when the URL changes: the
+  // card re-renders every TICK_MS.
+  let shownThumb: string | null = null;
+  const renderThumb = (url: string | null): void => {
+    if (url === shownThumb) return;
+    shownThumb = url;
+    thumb.hidden = url === null;
+    if (url === null) {
+      thumb.replaceChildren();
+      return;
+    }
+    const img = el('img', { attrs: { src: url, alt: '', decoding: 'async' } });
+    img.addEventListener('load', () => img.classList.add('is-loaded'), { once: true });
+    img.addEventListener('error', () => thumb.replaceChildren(icon('music')), { once: true });
+    thumb.replaceChildren(img);
+  };
 
   const timer = createStepTimer();
   let shownSteps: readonly LoadStep[] = [];
@@ -148,6 +169,7 @@ export const mountLoading: Mount = (root, store, actions) => {
       list.replaceChildren(...rows.map(({ row }) => row));
     }
     title.textContent = track?.title ?? '';
+    renderThumb(track?.thumbnailUrl ?? null);
     for (const { step, row, progress, time } of rows) {
       const state = stepState(steps, load.step, step);
       row.dataset.state = state;

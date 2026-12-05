@@ -1,5 +1,6 @@
-// The only mutators of the store (presets, settings, view, playback). Playback commands go to the
-// session and the player; the player's own events come back through playerSync.
+// The only mutators of the store (presets, settings, view, playback, history). Playback commands
+// go to the session and the player, whose events come back through playerSync; history commands
+// go to the backend.
 import type { Player } from '../audio/types.ts';
 import { clamp } from '../core/math.ts';
 import type { Store } from '../core/types.ts';
@@ -7,8 +8,9 @@ import { sanitizeValues } from '../params/sanitize.ts';
 import type { BuiltinPreset } from '../presets/builtins.ts';
 import { sanitizePreset } from '../presets/sanitize.ts';
 import type { Preset } from '../presets/types.ts';
+import type { Backend } from './backend.ts';
 import { SETTINGS_SCHEMA, type Settings } from './settings.ts';
-import { removeToast } from './toasts.ts';
+import { notifyError, removeToast } from './toasts.ts';
 import type { Actions, AppState, Session, UiState } from './types.ts';
 
 export interface ActionsDeps {
@@ -18,6 +20,7 @@ export interface ActionsDeps {
   fullscreen: { toggle(): void };
   session: Session;
   player: Pick<Player, 'play' | 'pause' | 'seek' | 'paused' | 'mediaTime' | 'duration'>;
+  backend: Pick<Backend, 'refresh' | 'deleteTrack'>;
 }
 
 /** Overlays Escape closes, the topmost first. */
@@ -29,6 +32,7 @@ export function createActions({
   fullscreen,
   session,
   player,
+  backend,
 }: ActionsDeps): Actions {
   // Copies: the store never aliases a builtin, and edits never mutate the state they read.
   const use = (preset: Preset, presetOriginId: string | null): void => {
@@ -119,6 +123,8 @@ export function createActions({
       store.set((state) => ({ toasts: removeToast(state.toasts, id) }));
     },
 
+    notify: (code) => notifyError(store, code),
+
     load(source) {
       // Never rejects: failures land in state.error.
       void session.load(source);
@@ -147,5 +153,9 @@ export function createActions({
     toggleMute: () => store.set({ muted: !store.get().muted }),
 
     nudgeAvOffset: (deltaMs) => setSetting('avOffsetMs', store.get().settings.avOffsetMs + deltaMs),
+
+    // Never reject: failures land in state.backend or a toast.
+    deleteHistory: (id) => void backend.deleteTrack(id),
+    refreshBackend: () => void backend.refresh(),
   };
 }

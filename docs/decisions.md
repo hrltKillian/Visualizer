@@ -126,7 +126,7 @@ choices, spike results and measured numbers. Change a decision by adding a new e
   (`output.cancel()` closes the target, which would commit a partial file); use
   `new Quality({ bitrate })` on the `quality` field; alias mediabunny's `QualityLevel` on import.
 
-### Spike C — yt-dlp (`spikes/ytdlp.node.ts`)
+### Spike C — yt-dlp (`spikes/ytdlp.node.ts`, deleted in Phase 3)
 
 - **Validated:** the planned argv downloads webm/opus (format 251) or, when a track has no webm
   audio, a DASH m4a (format 140, with a warning). `VZP`/`VZM` lines come on stdout, warnings and
@@ -347,3 +347,153 @@ choices, spike results and measured numbers. Change a decision by adding a new e
   `dismissError`) and `ViewActions.dismissToast`; new `Session`, `OVERVIEW_POINTS`, `NO_LOAD`.
 - `ui/types.ts`: `ShortcutMatch.repeat`. `shared/errors.ts`: UNSUPPORTED_FILE no longer mentions
   `.json` presets (restore it with Phase 4's preset import).
+
+## 2026-12-05 — Phase 3 decisions
+
+### Local server (`server/`)
+
+- **One module per job, Node built-ins only:** `config` (the four env variables, read once),
+  `guard`, `ytdlpArgs` and `ytdlpOutput` (pure), `ytdlp` (one child process), `cache`, `health`,
+  `load` (one download: part folder → yt-dlp → commit → cap), `jobs` (dedupe and lifecycle),
+  `router`, `plugin`. `load.ts` is extra to the plan's list: it keeps `jobs.ts` to dedupe and
+  child lifecycle.
+- **`localApi()` applies to `vite dev` and `vite preview` only** (never `build`, never Vitest's
+  mode `test`), mounts the same middleware in both hooks and calls `killAll` on the http server's
+  `close`. `server.cors: false`; host and allowedHosts keep their defaults: in Vite 8.4.1 the host
+  check runs before plugin middlewares, so DNS rebinding is refused before the guard runs.
+- **Guard: Sec-Fetch-Site `same-origin`/`none`, else an Origin equal to `http://<Host>`** (a Host
+  header is required: without it `Origin: http://undefined` passed). A POST must also be
+  `application/json`, which forces a preflight no foreign page gets answered; a non-JSON POST is
+  403. Ids are re-validated on every route (`isVideoId`), and the URL given to yt-dlp is rebuilt
+  from the id after `--`, so nothing from the client becomes an option.
+- **argv as decided by Spike C**, plus `--ignore-config` and `--config-locations` only when
+  `VISUALIZER_YTDLP_CONFIG` is set (cookies, PO-token plugins), `--progress` (needed because
+  `--print` implies `--quiet`), `%` doubled in the cache path (output templates), VZM printed as
+  single-line JSON (`j`). `--js-runtimes node` only when `deno --version` fails.
+- **Failures are classified on `ERROR:` lines only**, plus the one "No supported JavaScript
+  runtime" warning: "forcing SABR streaming" warnings also appear on successful downloads and
+  turned a real "This video is unavailable" into YT_BLOCKED. Ordered table, first match wins:
+  private, age, bot check, JS runtime, YT_BLOCKED (403/SABR/PO token), YTDLP_OUTDATED (nsig,
+  signature, format), NETWORK, VIDEO_UNAVAILABLE last. Exit 101, or exit 0 without a VZM line, is
+  TOO_LONG_OR_LIVE; a spawn ENOENT is YTDLP_MISSING. Every error carries the last `ERROR:` line as
+  `detail`. After exit 0 the duration is re-checked and the audio file must exist.
+- **artist/channel fallbacks live in `ytdlpOutput.parseLine`**, where yt-dlp's field names are
+  known; the VZM `ext` must be `[a-z0-9]+` because it becomes part of a file path.
+- **Cache: `<root>/tracks/<id>.<pid>.part/` → `meta.json` written last → atomic rename to
+  `<id>/`.** The `meta.json` files are the only index (no database). Part folders carry the
+  server's pid because the cache is per user, not per project (`pnpm preview` beside `pnpm dev`,
+  two worktrees): at first use a server removes only the part folders of dead processes. The root
+  is created lazily, and the folder may be deleted while the server runs (an empty list, the next
+  download recreates it). `touch` (lastPlayedAt) writes a temp file of its own, then renames.
+  `TrackMeta.bytes` = audio + thumbnail on disk, the size the cap counts. A pure `planEviction`
+  deletes least recently played first, never the track just loaded; one MIME table covers audio
+  (`webm` → `audio/webm`, `m4a` → `audio/mp4`) and thumbnails. Default cap 2 GiB
+  (`VISUALIZER_CACHE_MAX_MB`), default root `~/Library/Caches/visualizer` (XDG elsewhere).
+- **Jobs: one load per id, shared by every subscriber.** A late subscriber gets the last event at
+  once; the last subscriber leaving cancels the load (SIGTERM to the process group, SIGKILL after
+  2 s, settled on the child's `close`, then the part folder is removed); finished jobs are
+  forgotten. A new load of an id waits for the previous cancelled load's cleanup, otherwise
+  Cancel then an immediate Retry could see the old cleanup delete the new `<id>.part/`.
+- **Router:** POST answers an NDJSON stream (`EVENT_STREAM_TYPE`); a cache hit (meta.json and
+  its audio file) answers `done{cached:true}` at once (~2 ms); an entry whose audio was purged
+  downloads again. A failed eviction after the commit does not turn the load into an error. It unsubscribes on `res.on('close')` guarded by
+  `!res.writableEnded` (so a completed stream never cancels), and checks the client is still
+  there before subscribing. Errors are JSON `ApiErrorBody` with 400/403/404/405/500; 405 uses
+  NOT_FOUND with a detail (no method code exists). Non-`/api` requests go to `next()`.
+- **`fetching` is emitted by `load.ts` as soon as a load starts**, before the part folder and the
+  first health probe (a few hundred ms), and `downloading` at the first VZP.
+- **Health: `yt-dlp --version` and `deno --version`, memoised 30 s**, forgotten when the yt-dlp
+  probe fails so an install is seen on Retry. Nothing else (no cache usage): the health only fails
+  when the server is unreachable. `jsRuntime` is `deno` or `node` (always there).
+- **Rate limits are BOT_CHECK:** "rate-limited", "try again later", a captcha and HTTP 429 call
+  for the same remedy as the bot check (wait, or cookies), not "video unavailable".
+- **Known limit: Ctrl+C on `pnpm dev` skips `killAll`** (Node's default SIGINT exits without the
+  http server's `close`): the orphaned yt-dlp runs only until its next progress or warning line,
+  then exits on the broken pipe (EPIPE); its `.part` is removed at the next start.
+
+### Client
+
+- **`audio/apiClient.ts` is the only `fetch` of the API's JSON, NDJSON and audio routes** (the
+  Media Session fetches the thumbnail itself, as a blob: see below). `loadTrack` reads the NDJSON body
+  through a pure `createLineSplitter` (lines cut mid-chunk, CRLF, a last line without newline),
+  resolves on `done` and cancels the body after the terminal event. One error rule for every
+  call: aborted signal → CANCELLED, an AppError passes through, anything else (no server, an
+  HTML fallback, a non-API 404, a stream ending without `done`) → BACKEND_DOWN.
+- **`sources.ts` YouTube branch:** `fetching` at once, then the server's steps, then
+  `downloading` from the server ratio and afterwards from the local transfer of the cached bytes,
+  never going back (a peak: 100 % holds through the transfer of a fresh download).
+  The signal is checked after every await. A `t=` start is clamped to the duration, seeked to
+  before activation, and shown at once (`position: start` in the ready patch).
+- **`app/backend.ts` owns `state.backend` and `state.history`:** `refresh()` reads health and
+  history with `Promise.allSettled` (latest call wins; a failed list keeps the last history), at
+  boot, on the banner's Retry and each time a YouTube load ends, however it ends (ready, error,
+  cancel: the track may be cached all the same). A health failure becomes `down` with its code:
+  BACKEND_DOWN when nothing answered, else the error the running API answered with.
+  `deleteTrack` drops the card at once, takes NOT_FOUND as done (a double click), toasts any
+  other failure and refreshes either way. Neither ever rejects.
+- **Media Session (`platform/mediaSession.ts`):** metadata, playback state ('none' until a track
+  is ready) and position from the store; play/pause, seekto and seek ±10 s back through the
+  actions. **Artwork is passed as a `blob:` URL** fetched by the page (same-origin, so the guard
+  accepts it), aborted and revoked when the track changes.
+
+### Interface
+
+- **The link field is the landing's primary action:** a large autofocused field with an arrow
+  button inside a form (Enter submits; a paste into it submits at once). Its note shows the
+  blocker's title (field disabled) or the rejection's message, and clears as the text changes.
+  Esc empties the field, a second Esc leaves it; `?` on an empty field opens the help.
+- **Paste anywhere** (`ui/pasteLink.ts`): only links count (a bare word, even an 11-letter one
+  that reads as a video id, is ignored: it must not stop the track playing); other text is ignored
+  silently; a blocked backend raises its reason as a toast (`actions.notify`, before
+  PLAYLIST_ONLY); pastes into editable targets are left alone. Works in any status.
+- **One blocker rule (`ui/backendHealth.ts`):** the `down` code when the API is down, YTDLP_MISSING
+  when yt-dlp is, nothing while unknown. The health banner sits at the top centre of `#ui`, outside
+  the landing card so it never shifts it, first in the tab order, built from `ERROR_TEXT`
+  (command pill + Copy) with Retry on every blocker (a server started, yt-dlp installed); the
+  Deno note is a quiet variant. It re-renders only when what it shows changes, so a Retry with the
+  same answer keeps the focus; a Retry that unblocks the field focuses it.
+- **The help never returns focus to a text field:** on the landing that is the link field, which
+  would swallow the shortcuts the help just listed. The note under the field describes it only
+  while shown.
+- **Recent row:** at most 8 cached tracks, most recently played first, 16:9 thumbnails (glyph
+  fallback), duration chip; a separate ✕ deletes from disk, and focus moves to the next card
+  (the last one gone: to the link field). The loading card shows the thumbnail and title as soon
+  as they are known.
+- **`ui/copyButton.ts`** is the one copy-and-flash button (error card and banner); `messageNodes`
+  renders an `ERROR_TEXT` message for both.
+- **Known gap: no way back to the landing once a track is loaded** (only a reload). The Phase 7
+  drawer (queue and history) brings it.
+
+### Analysis (found on real music)
+
+- **The tempo is a summary autocorrelation: every band votes once.** `estimateTempo` sums the
+  autocorrelations of the kick, snare, hat and global-flux onset envelopes, each normalised by its
+  own energy, before the prior. The plain sum of the envelopes let one band's melodic figure win:
+  on a real 137 BPM trance track (NCS "UNDERGROUND"), the snare band (1–4 kHz) carried a
+  3-against-2 lead and the track read 91.4 BPM (confidence 0.36), while the kick, hat and flux
+  bands each read 136–137 alone. It now reads 136.95 BPM, inter-beat intervals 0.43–0.45 s. The
+  tracker still places beats on the summed envelope (`beatEnvelope`).
+- **Known limits on real music:** that track's 40–120 Hz kick band also fires on the rolling
+  bassline (about 4 accepted kicks per second; Auto caps kicks at 1.1 per beat), and its beat
+  confidence (0.41) stays under Auto's 0.6 electronic rule, so Auto picks Rock/Pop for it.
+  Recalibrating the Auto rules needs a set of real tracks.
+
+### Smoke test (real yt-dlp 2026.11.23 + Deno, MacBook M4)
+
+- A 189 s NCS track: `fetching` → `downloading` after **~9.2 s of silent extraction**, 13 progress
+  events in ~0.4 s, `done` at 9.6 s (3.3 MB webm + webp thumbnail). The same id again:
+  `done{cached:true}` in 2 ms. A 1-hour mix: TOO_LONG_OR_LIVE in 3.1 s (exit 101). A private id:
+  VIDEO_PRIVATE in ~1 s; a nonexistent id: VIDEO_UNAVAILABLE in ~1.6 s. An abort 1 ms after
+  `downloading` left no process and no `.part`. Hence the fetching step must look alive for
+  ~10 s.
+
+### Contract changes
+
+- `shared/api.ts`: `ApiErrorBody` (every non-2xx JSON body) and `EVENT_STREAM_TYPE`
+  (`application/x-ndjson`); `HealthResponse` loses `cache` and `maxDurationS` (unused; the limit
+  is `shared/limits.ts`), and `jsRuntime` is never null.
+- `app/types.ts`: `AppState.backend: BackendState` (`unknown` | `down` with its code | `up` with
+  the health); `AppState.history` documented as the cached tracks; new `HistoryActions`
+  (`deleteHistory`, `refreshBackend`) joins `Actions`, and `deleteHistory` leaves `QueueActions`
+  (Phase 7); `ViewActions.notify(code)` raises a toast (the UI never writes the store).
+- `app/actions.ts`: `ActionsDeps.backend: Pick<Backend, 'refresh' | 'deleteTrack'>`.

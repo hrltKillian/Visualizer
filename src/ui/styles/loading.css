@@ -28,6 +28,56 @@
   display: none;
 }
 
+/* A YouTube track's thumbnail beside the header text, once its info is known. */
+.loading-head:has(.loading-thumb:not([hidden])) {
+  grid-template-columns: auto 1fr;
+  align-items: center;
+  gap: 14px;
+}
+
+.loading-head-text {
+  display: grid;
+  gap: 4px;
+  min-width: 0;
+}
+
+.loading-thumb {
+  display: grid;
+  place-items: center;
+  width: 80px;
+  aspect-ratio: 16 / 9;
+  overflow: hidden;
+  border: 1px solid var(--hairline);
+  border-radius: 10px;
+  background: linear-gradient(
+    135deg,
+    color-mix(in oklab, var(--accent) 40%, transparent),
+    rgba(255, 255, 255, 0.04)
+  );
+}
+
+.loading-thumb[hidden] {
+  display: none;
+}
+
+.loading-thumb img {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  opacity: 0;
+  transition: opacity var(--dur) var(--ease);
+}
+
+.loading-thumb img.is-loaded {
+  opacity: 1;
+}
+
+.loading-thumb .icon {
+  width: 20px;
+  height: 20px;
+  opacity: 0.85;
+}
+
 .loading-steps {
   display: grid;
   gap: 4px;

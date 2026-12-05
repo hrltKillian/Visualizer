@@ -1,9 +1,10 @@
-// Composition root: wiring only. Phase 2 plays a dropped audio file through its offline analysis,
-// with the demo timeline behind the landing, loading and error screens.
+// Composition root: wiring only. Phase 3 plays a YouTube link (through the local yt-dlp API) or a
+// dropped audio file through its offline analysis, with the demo timeline behind the landing.
 import './ui/styles/tokens.css';
 import { appError } from '../shared/errors.ts';
 import { runAnalysis } from './analysis/runAnalysis.ts';
 import { createActions } from './app/actions.ts';
+import { createBackend } from './app/backend.ts';
 import { createBindings } from './app/bindings.ts';
 import { createDemoClock } from './app/demoClock.ts';
 import { createFrameStep } from './app/frameStep.ts';
@@ -15,6 +16,7 @@ import { initialState } from './app/state.ts';
 import { notifyError } from './app/toasts.ts';
 import { bindTrack, createTrackSwitch } from './app/trackSwitch.ts';
 import type { AppState } from './app/types.ts';
+import * as api from './audio/apiClient.ts';
 import { decodeForAnalysis } from './audio/decode.ts';
 import { createMediaClock } from './audio/mediaClock.ts';
 import { createPlayer } from './audio/player.ts';
@@ -28,6 +30,7 @@ import { createDemoTrack } from './features/demoTimeline.ts';
 import type { FeatureFrame } from './features/types.ts';
 import { getLayerImpl } from './layers/registry.ts';
 import { toggleFullscreen } from './platform/fullscreen.ts';
+import { createMediaSession } from './platform/mediaSession.ts';
 import { createReducedMotion } from './platform/reducedMotion.ts';
 import { BUILTIN_PRESETS, DEFAULT_PRESET_ID, getBuiltin } from './presets/builtins.ts';
 import { mountDropzone } from './ui/dropzone.ts';
@@ -36,6 +39,7 @@ import { createHelpOverlay } from './ui/helpOverlay.ts';
 import { mountLanding } from './ui/landing.ts';
 import { mountLoading } from './ui/loading.ts';
 import { mountPanelHost } from './ui/panel/panelHost.ts';
+import { mountPasteLink } from './ui/pasteLink.ts';
 import { createShortcutHandler, createShortcuts } from './ui/shortcuts.ts';
 import { mountStartGate } from './ui/startGate.ts';
 import { mountToasts } from './ui/toasts.ts';
@@ -165,14 +169,19 @@ async function main(): Promise<void> {
     activate: tracks.activate,
     now: () => performance.now(),
   });
+  // The local API: health and the Recent row, read once now and after each YouTube load.
+  const backend = createBackend({ store, api });
+  void backend.refresh();
   const actions = createActions({
     store,
     builtins: BUILTIN_PRESETS,
     fullscreen: { toggle: () => toggleFullscreen() },
     session,
     player,
+    backend,
   });
   createPlayerSync({ store, player, frameStep });
+  createMediaSession({ store, actions });
 
   // UI: z-index variables set the stacking, so the mount order does not matter.
   const shortcuts = createShortcuts(store.get);
@@ -180,6 +189,7 @@ async function main(): Promise<void> {
   const views: readonly Mount[] = [
     mountLanding,
     mountDropzone,
+    mountPasteLink,
     mountLoading,
     mountTrackInfo,
     mountTransport,
@@ -214,7 +224,7 @@ async function main(): Promise<void> {
   // Read-only handle for the console in dev (manual QA); production exposes nothing.
   if (import.meta.env.DEV) {
     Object.defineProperty(window, '__viz', {
-      value: Object.freeze({ engine, store, actions, session }),
+      value: Object.freeze({ engine, store, actions, session, backend }),
     });
   }
 }

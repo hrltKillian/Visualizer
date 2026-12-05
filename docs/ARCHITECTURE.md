@@ -67,11 +67,11 @@ Visualizer/
 ├─ docs/decisions.md               # journal : versions figées, résultats des spikes, ms GPU mesurés
 ├─ spikes/                         # phase 0 uniquement, jamais importé par src, supprimé par la phase qui le remplace
 ├─ shared/                         # isomorphe (ni DOM, ni Node) : youtube.ts errors.ts api.ts limits.ts (+ tests)
-├─ server/                         # Node, dans le process Vite : plugin router guard config health ytdlp ytdlpOutput cache jobs (+ tests, fixtures)
+├─ server/                         # Node, dans le process Vite : plugin router guard config health ytdlpArgs ytdlp ytdlpOutput cache load jobs (+ tests, fixtures)
 ├─ src/
 │  ├─ main.ts                      # racine de composition : câblage uniquement
 │  ├─ core/                        # pur : math rng clock store storage debounce
-│  ├─ app/                         # state settings actions session frameStep loop bindings trackSwitch playerSync persist toasts queue (director en phase 9)
+│  ├─ app/                         # state settings actions session frameStep loop bindings trackSwitch playerSync persist toasts backend queue (director en phase 9)
 │  ├─ audio/                       # apiClient sources decode player mediaClock
 │  ├─ analysis/                    # DSP pur, en Worker : types fft hann bands stft normalize onsets beats stats analyzeTrack analyze.worker runAnalysis (sections en phase 9)
 │  ├─ features/                    # échantillonnage pur : sources types sampling envelope waveform flashLimiter profiles sampler demoTimeline
@@ -86,6 +86,7 @@ Visualizer/
 │  ├─ export/                      # chunk chargé à la demande, seul import de mediabunny : types formats codecs grab exporter
 │  ├─ platform/                    # fullscreen wakeLock mediaSession reducedMotion
 │  └─ ui/                          # styles/ dom toasts errorCard landing loading transport trackInfo dropzone startGate
+│                                  # linkField pasteLink recentRow healthBanner backendHealth copyButton
 │                                  # controls/{fromSchema,simpleControls,presetPicker,palettePicker} shortcuts helpOverlay autoHide queueDrawer exportDialog
 │                                  # panel/tweakpane.ts (SEUL import de tweakpane) + panelHost + {layers,post,palette,settings,library,debug}Section.ts
 └─ tests/architecture.test.ts      # frontières d'import, tokens interdits, parité catalog↔registry, presets intégrés stables, limites
@@ -246,8 +247,8 @@ interface Actions { load, cancelLoad, togglePlay, seek, setVolume, nudgeAvOffset
 **Cache** dans `~/Library/Caches/visualizer` (hors racine Vite) :
 
 - Disposition : `tracks/<id>/{audio.<ext>, thumb.<ext>, meta.json}`.
-- Téléchargement dans `<id>.part/`, puis `rename` atomique.
-- Éviction LRU au-delà de 2 Gio (`planEviction` pur). Nettoyage des `.part` au démarrage.
+- Téléchargement dans `<id>.<pid>.part/`, puis `rename` atomique.
+- Éviction LRU au-delà de 2 Gio (`planEviction` pur). Nettoyage des `.part` des processus morts au premier usage.
 
 **Jobs :** déduplication des requêtes en vol, diffusion aux abonnés, cycle de vie du processus enfant.
 

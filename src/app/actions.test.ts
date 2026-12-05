@@ -1,4 +1,6 @@
 import { describe, expect, it, vi } from 'vitest';
+import { ERROR_TEXT } from '../../shared/errors.ts';
+import type { VideoId } from '../../shared/youtube.ts';
 import { createStore } from '../core/store.ts';
 import { defaultValues } from '../params/schema.ts';
 import type { BuiltinPreset } from '../presets/builtins.ts';
@@ -16,6 +18,10 @@ const BUILTINS = [builtin('a', 1), builtin('b', 2), builtin('c', 3)] as const;
 
 function fakeSession() {
   return { load: vi.fn(async () => undefined), cancel: vi.fn(), retry: vi.fn() };
+}
+
+function fakeBackend() {
+  return { refresh: vi.fn(async () => {}), deleteTrack: vi.fn(async (_id: VideoId) => {}) };
 }
 
 function fakePlayer() {
@@ -40,8 +46,16 @@ function setup(presetOriginId: string | null = 'builtin:a') {
   const fullscreen = { toggle: vi.fn() };
   const session = fakeSession();
   const player = fakePlayer();
-  const actions = createActions({ store, builtins: BUILTINS, fullscreen, session, player });
-  return { store, actions, fullscreen, session, player };
+  const backend = fakeBackend();
+  const actions = createActions({
+    store,
+    builtins: BUILTINS,
+    fullscreen,
+    session,
+    player,
+    backend,
+  });
+  return { store, actions, fullscreen, session, player, backend };
 }
 
 /** A track loaded and analysed: playback actions drive the player. */
@@ -117,6 +131,7 @@ describe('preset actions', () => {
       fullscreen: { toggle: vi.fn() },
       session: fakeSession(),
       player: fakePlayer(),
+      backend: fakeBackend(),
     });
     const before = store.get();
     actions.nextPreset();
@@ -245,6 +260,14 @@ describe('view actions', () => {
     });
     actions.dismissToast(1);
     expect(store.get().toasts).toEqual([{ id: 2, title: 'b' }]);
+  });
+
+  it('notify raises the toast for an error code', () => {
+    const { store, actions } = setup();
+    actions.notify('PLAYLIST_ONLY');
+    expect(store.get().toasts.map((toast) => toast.title)).toEqual([
+      ERROR_TEXT.PLAYLIST_ONLY.title,
+    ]);
   });
 });
 
@@ -394,5 +417,20 @@ describe('volume and AV offset', () => {
     expect(store.get().settings.avOffsetMs).toBe(20);
     actions.nudgeAvOffset(-1000);
     expect(store.get().settings.avOffsetMs).toBe(-250);
+  });
+});
+
+describe('history actions', () => {
+  it('deleteHistory deletes the cached track through the backend', () => {
+    const { actions, backend } = setup();
+    const id = 'dQw4w9WgXcQ' as VideoId;
+    actions.deleteHistory(id);
+    expect(backend.deleteTrack).toHaveBeenCalledWith(id);
+  });
+
+  it('refreshBackend re-reads health and history', () => {
+    const { actions, backend } = setup();
+    actions.refreshBackend();
+    expect(backend.refresh).toHaveBeenCalledTimes(1);
   });
 });

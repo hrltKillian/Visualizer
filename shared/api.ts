@@ -33,10 +33,17 @@ export interface TrackMeta {
 
 export interface HealthResponse {
   ytdlp: { version: string } | null;
-  jsRuntime: 'deno' | 'node' | null;
-  cache: { tracks: number; bytes: number; capBytes: number };
-  maxDurationS: number;
+  /** The runtime yt-dlp solves YouTube's JS challenges with ('node' when Deno is missing). */
+  jsRuntime: 'deno' | 'node';
 }
+
+/** Body of every non-2xx JSON response of the local API (inside a stream: an 'error' event). */
+export interface ApiErrorBody {
+  error: AppError;
+}
+
+/** Content-Type of the POST /api/tracks event stream: one LoadTrackEvent JSON per line. */
+export const EVENT_STREAM_TYPE = 'application/x-ndjson';
 
 export interface LoadTrackRequest {
   id: string;
@@ -45,5 +52,6 @@ export interface LoadTrackRequest {
 export type LoadTrackEvent =
   | { type: 'step'; step: 'fetching' | 'downloading' }
   | { type: 'progress'; ratio: number }
+  /** cached: answered from the disk cache, no download (tests and the debug panel). */
   | { type: 'done'; track: TrackMeta; cached: boolean }
   | { type: 'error'; error: AppError };

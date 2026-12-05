@@ -2,7 +2,7 @@
 // dynamic-programming tracker (follows drift), then bpm, confidence and the downbeat offset.
 import { clamp01, lastIndexAtOrBefore } from '../core/math.ts';
 import { percentile } from './normalize.ts';
-import type { BeatGrid, HitId, OnsetList } from './types.ts';
+import type { BeatGrid, OnsetList } from './types.ts';
 
 const MIN_BPM = 30;
 const MAX_BPM = 300;
@@ -55,54 +55,65 @@ function noBeats(): BeatGrid {
 }
 
 /**
- * The envelope the tempo and the tracker read: the sum of the three detector onset envelopes and
- * the global-flux onset envelope (`onsetEnvelope(frames.flux, hop)`), each clamped to 0..1 so one
- * outlier cannot dominate the autocorrelation. Range 0..4.
+ * The envelope the tracker reads: the sum of the band onset envelopes (the three detectors and the
+ * global flux), each clamped to 0..1 so one outlier cannot dominate. Range 0..bands.length.
  */
-export function beatEnvelope(
-  detectors: Readonly<Record<HitId, Float32Array>>,
-  flux: Float32Array,
-): Float32Array {
-  const { kick, snare, hat } = detectors;
-  return flux.map(
-    (v, i) =>
-      Math.min(v, 1) +
-      Math.min(kick[i] ?? 0, 1) +
-      Math.min(snare[i] ?? 0, 1) +
-      Math.min(hat[i] ?? 0, 1),
-  );
+export function beatEnvelope(bands: readonly Float32Array[]): Float32Array {
+  const sum = new Float32Array(bands[0]?.length ?? 0);
+  for (const band of bands) {
+    for (let i = 0; i < sum.length; i++) sum[i] = (sum[i] as number) + Math.min(band[i] ?? 0, 1);
+  }
+  return sum;
 }
 
 /**
- * Global tempo in BPM: autocorrelation of the (smoothed, mean-removed) envelope over 30–300 BPM
- * lags, weighted by the log2-Gaussian prior, peak refined by parabolic interpolation. On pure
- * click trains the prior keeps 90 and 160 BPM (0.42 octave from 120) over their half/double
- * tempos (45: 1.42 octave; 80: 0.58 octave). Returns 0 when the envelope has no periodicity.
+ * Global tempo in BPM from a summary autocorrelation: each band envelope is smoothed and
+ * mean-removed, its autocorrelation over 30–300 BPM lags is normalised by its own energy, and the
+ * bands are summed, so every band votes once — a melodic 3-against-2 figure in the snare band
+ * cannot outvote the pulse the kick, hat and flux agree on (a real trance track read 91 instead of
+ * 136 BPM from the plain sum). Weighted by the log2-Gaussian prior, peak refined by parabolic
+ * interpolation. On pure click trains the prior keeps 90 and 160 BPM (0.42 octave from 120) over
+ * their half/double tempos. Returns 0 when no band has periodicity.
  */
-export function estimateTempo(envelope: Float32Array, hop: number): number {
-  const x = gaussianSmooth(envelope, TEMPO_SMOOTH_FRAMES);
-  const avg = x.reduce((sum, v) => sum + v, 0) / Math.max(x.length, 1);
-  for (let i = 0; i < x.length; i++) x[i] = (x[i] as number) - avg;
+export function estimateTempo(bands: readonly Float32Array[], hop: number): number {
+  const length = bands[0]?.length ?? 0;
   const minLag = Math.max(2, Math.floor(60 / (MAX_BPM * hop)));
-  const maxLag = Math.min(x.length - 2, Math.ceil(60 / (MIN_BPM * hop)));
+  const maxLag = Math.min(length - 2, Math.ceil(60 / (MIN_BPM * hop)));
   if (maxLag <= minLag) return 0;
-  // weighted[k] is lag minLag − 1 + k: one extra lag on each side for the parabola.
-  const weighted = new Float64Array(maxLag - minLag + 3);
-  for (let k = 0; k < weighted.length; k++) {
-    const lag = minLag - 1 + k;
-    let acf = 0;
-    for (let i = lag; i < x.length; i++) acf += (x[i] as number) * (x[i - lag] as number);
-    const octaves = Math.log2(60 / (lag * hop) / PRIOR_BPM) / PRIOR_OCTAVES;
-    weighted[k] = (acf / (x.length - lag)) * Math.exp(-0.5 * octaves * octaves);
+  // summary[k] is lag minLag − 1 + k: one extra lag on each side for the parabola.
+  const summary = new Float64Array(maxLag - minLag + 3);
+  for (const band of bands) addNormalisedAcf(summary, band, minLag - 1);
+  for (let k = 0; k < summary.length; k++) {
+    const octaves = Math.log2(60 / ((minLag - 1 + k) * hop) / PRIOR_BPM) / PRIOR_OCTAVES;
+    summary[k] = (summary[k] as number) * Math.exp(-0.5 * octaves * octaves);
   }
   let best = 1;
-  for (let k = 2; k < weighted.length - 1; k++) {
-    if ((weighted[k] as number) > (weighted[best] as number)) best = k;
+  for (let k = 2; k < summary.length - 1; k++) {
+    if ((summary[k] as number) > (summary[best] as number)) best = k;
   }
-  const peak = weighted[best] as number;
-  if (!(peak > 0)) return 0;
-  const lag = minLag - 1 + best + parabolicOffset(weighted, best);
+  if (!((summary[best] as number) > 0)) return 0;
+  const lag = minLag - 1 + best + parabolicOffset(summary, best);
   return 60 / (lag * hop);
+}
+
+/** Adds the band's autocorrelation at lags firstLag… to `out`, divided by its zero-lag energy. */
+function addNormalisedAcf(out: Float64Array, band: Float32Array, firstLag: number): void {
+  const x = gaussianSmooth(band, TEMPO_SMOOTH_FRAMES);
+  const avg = x.reduce((sum, v) => sum + v, 0) / Math.max(x.length, 1);
+  let energy = 0;
+  for (let i = 0; i < x.length; i++) {
+    x[i] = (x[i] as number) - avg;
+    energy += (x[i] as number) ** 2;
+  }
+  energy /= Math.max(x.length, 1);
+  // A silent or constant band has no periodicity to vote for.
+  if (!(energy > 0)) return;
+  for (let k = 0; k < out.length; k++) {
+    const lag = firstLag + k;
+    let acf = 0;
+    for (let i = lag; i < x.length; i++) acf += (x[i] as number) * (x[i - lag] as number);
+    out[k] = (out[k] as number) + acf / (x.length - lag) / energy;
+  }
 }
 
 /**
@@ -156,13 +167,14 @@ export function trackBeats(envelope: Float32Array, hop: number, bpm: number): In
  * few beats → an empty grid (bpm 0, confidence 0, downbeat 0).
  */
 export function beatGrid(
-  envelope: Float32Array,
+  bands: readonly Float32Array[],
   hop: number,
   kick: OnsetList,
   bass: Float32Array,
 ): BeatGrid {
-  const tempo = estimateTempo(envelope, hop);
+  const tempo = estimateTempo(bands, hop);
   if (tempo === 0) return noBeats();
+  const envelope = beatEnvelope(bands);
   const frames = trackBeats(envelope, hop, tempo);
   if (frames.length < MIN_BEATS) return noBeats();
   const times = Float64Array.from(frames, (f) => f * hop);

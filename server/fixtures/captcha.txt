@@ -1,0 +1,1 @@
+ERROR: [youtube] dQw4w9WgXc: Video unavailable. YouTube is requiring a captcha challenge before playback

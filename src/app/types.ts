@@ -1,6 +1,6 @@
 // Application contracts: state, the only mutators (Actions), and the per-frame step.
-import type { TrackMeta } from '../../shared/api.ts';
-import type { AppError } from '../../shared/errors.ts';
+import type { HealthResponse, TrackMeta } from '../../shared/api.ts';
+import type { AppError, ErrorCode } from '../../shared/errors.ts';
 import type { VideoId } from '../../shared/youtube.ts';
 import type { LoadStep, TrackInfo, TrackSource } from '../audio/types.ts';
 import type { ResolvedPalette } from '../color/types.ts';
@@ -52,6 +52,16 @@ export interface TrackAnalysis {
   analysisMs: number;
 }
 
+/**
+ * The local yt-dlp API as last seen (GET /api/health). 'down' = YouTube links cannot load, and
+ * `code` says why: BACKEND_DOWN when no API answered (`pnpm build` output served elsewhere, the dev
+ * server stopped), else the error the API answered with. Files keep working either way.
+ */
+export type BackendState =
+  | { status: 'unknown' }
+  | { status: 'down'; code: ErrorCode }
+  | { status: 'up'; health: HealthResponse };
+
 /** A transient notice (storage full, device lost, unsupported drop...). */
 export interface Toast {
   id: number;
@@ -84,7 +94,9 @@ export interface AppState {
   /** Runtime only, never saved in presets. */
   coverPalette: ResolvedPalette | null;
   queue: TrackSource[];
+  /** Cached YouTube tracks, most recently played first (GET /api/tracks): the landing's Recent row. */
   history: TrackMeta[];
+  backend: BackendState;
   /** While true, loop.start() refuses to run (the exporter drives frames). */
   exporting: boolean;
   ui: UiState;
@@ -122,6 +134,8 @@ export interface ViewActions {
   closeOverlay(): void;
   toggleFullscreen(): void;
   dismissToast(id: number): void;
+  /** Raises the toast for `code` (a pasted link that cannot load). */
+  notify(code: ErrorCode): void;
 }
 
 /** Phase 2 (YouTube sources in Phase 3) */
@@ -158,13 +172,20 @@ export interface LibraryActions {
   savePalette(name: string): void;
 }
 
-/** Phase 7 (deleteHistory with Phase 3's Recent row) */
+/** Phase 3: the local API's health and the cached-track history. */
+export interface HistoryActions {
+  /** Removes a cached track (disk included), then refreshes the history. */
+  deleteHistory(id: VideoId): void;
+  /** Re-reads health and history (boot, the banner's Retry, after a YouTube load). */
+  refreshBackend(): void;
+}
+
+/** Phase 7 */
 export interface QueueActions {
   enqueue(source: TrackSource): void;
   playNext(): void;
   dequeue(index: number): void;
   moveInQueue(from: number, to: number): void;
-  deleteHistory(id: VideoId): void;
 }
 
 /** Phase 8 */
@@ -174,7 +195,11 @@ export interface ExportActions {
 }
 
 /** The actions available so far: widened by one `& Group` per phase. */
-export type Actions = PresetActions & SettingsActions & ViewActions & PlaybackActions;
+export type Actions = PresetActions &
+  SettingsActions &
+  ViewActions &
+  PlaybackActions &
+  HistoryActions;
 
 /** Runs one cancellable track load at a time (app/session.ts). */
 export interface Session {
