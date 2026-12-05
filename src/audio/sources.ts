@@ -1,7 +1,10 @@
 // Turns a TrackSource into LoadedAudio (bytes + metadata), so nothing downstream knows where the
-// bytes came from. Files only for now; the YouTube branch arrives in Phase 3.
+// bytes came from: a dropped file, or a YouTube track cached by the local API.
+import { ROUTES, type TrackMeta } from '../../shared/api.ts';
 import { type AppError, appError } from '../../shared/errors.ts';
-import type { LoadedAudio, LoadProgress, TrackSource } from './types.ts';
+import type { VideoId } from '../../shared/youtube.ts';
+import { fetchAudio, loadTrack } from './apiClient.ts';
+import type { LoadedAudio, LoadProgress, TrackInfo, TrackSource } from './types.ts';
 
 /**
  * Largest accepted file: 1 GiB covers the longest track (MAX_DURATION_S, 20 min) as 96 kHz /
@@ -59,16 +62,43 @@ function throwIfCancelled(signal: AbortSignal): void {
   if (signal.aborted) throw appError('CANCELLED');
 }
 
-/** Reads the source's bytes. Rejects with an AppError (CANCELLED when `signal` aborts). */
-export async function loadSource(
-  source: TrackSource,
+/** What the app shows about a cached YouTube track (the artist falls back to the channel). */
+function youTubeInfo(id: VideoId, meta: TrackMeta): TrackInfo {
+  return {
+    key: `yt:${id}`,
+    videoId: id,
+    title: meta.title,
+    artist: meta.artist ?? meta.channel,
+    duration: meta.duration,
+    thumbnailUrl: meta.hasThumbnail ? ROUTES.thumbnail(id) : null,
+  };
+}
+
+/** The local API downloads the track into its cache (or finds it there), then serves the bytes. */
+async function loadYouTube(
+  id: VideoId,
   signal: AbortSignal,
-  // Files report no progress (reading is instant next to decoding); YouTube downloads will.
-  _onProgress: LoadProgress,
+  onProgress: LoadProgress,
 ): Promise<LoadedAudio> {
+  onProgress('fetching', 0);
+  // The local transfer is the tail of 'downloading' (the whole of it on a cache hit): the bar never
+  // goes back, from 100 % to the transfer's first chunk or when yt-dlp re-estimates its total.
+  let peak = 0;
+  const downloading = (ratio: number): void => {
+    peak = Math.max(peak, ratio);
+    onProgress('downloading', peak);
+  };
+  const { track } = await loadTrack(id, signal, (event) => {
+    if (event.type === 'step') onProgress(event.step, 0);
+    else downloading(event.ratio);
+  });
   throwIfCancelled(signal);
-  if (source.kind === 'youtube') throw appError('BACKEND_DOWN', 'YouTube links arrive in Phase 3');
-  const { file } = source;
+  const bytes = await fetchAudio(id, signal, downloading);
+  throwIfCancelled(signal);
+  return { info: youTubeInfo(id, track), bytes, mime: track.audioMime };
+}
+
+async function loadFile(file: File, signal: AbortSignal): Promise<LoadedAudio> {
   const invalid = validateAudioFile(file);
   if (invalid) throw invalid;
   // A file moved or deleted since it was picked (Retry), or a cloud placeholder: unreadable.
@@ -89,4 +119,19 @@ export async function loadSource(
     bytes,
     mime: audioMime(file),
   };
+}
+
+/**
+ * Reads the source's bytes. Rejects with an AppError (CANCELLED when `signal` aborts). Files
+ * report no progress (reading is instant next to decoding); YouTube reports its fetch and download.
+ */
+export async function loadSource(
+  source: TrackSource,
+  signal: AbortSignal,
+  onProgress: LoadProgress,
+): Promise<LoadedAudio> {
+  throwIfCancelled(signal);
+  return source.kind === 'youtube'
+    ? loadYouTube(source.id, signal, onProgress)
+    : loadFile(source.file, signal);
 }

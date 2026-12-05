@@ -104,11 +104,16 @@ export function createSession(deps: SessionDeps): Session {
     if (!isCurrent()) return;
     const analysisMs = deps.now() - analysisStart;
 
+    // A t= link starts there; seeked before activation so the visuals never show 0 first.
+    const start = source.kind === 'youtube' ? Math.min(source.start ?? 0, player.duration) : 0;
+    if (start > 0) player.seek(start);
+
     deps.activate({ timeline, mono, sampleRate: ANALYSIS_RATE });
     activated = true;
     store.set({
       status: 'ready',
       load: NO_LOAD,
+      position: start,
       analysis: {
         bpm: timeline.beats.bpm,
         beatConfidence: timeline.beats.confidence,

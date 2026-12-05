@@ -74,6 +74,7 @@ function fakePlayer() {
     playResult: true,
     load: vi.fn(async (_audio: LoadedAudio, _signal?: AbortSignal) => {}),
     unload: vi.fn(),
+    seek: vi.fn(),
     play: vi.fn(async () => player.playResult),
   };
   return player;
@@ -490,6 +491,51 @@ describe('createSession', () => {
     const t = setup();
     t.session.retry();
     expect(t.deps.loadSource).not.toHaveBeenCalled();
+  });
+
+  describe('a YouTube link with a start time', () => {
+    const youtube = (start?: number): TrackSource =>
+      start === undefined
+        ? { kind: 'youtube', id: 'dQw4w9WgXcQ' as VideoId }
+        : { kind: 'youtube', id: 'dQw4w9WgXcQ' as VideoId, start };
+
+    /** Loads `source` to the end; returns the call order of seek and play. */
+    async function loadToEnd(t: ReturnType<typeof setup>, source: TrackSource): Promise<string[]> {
+      const order: string[] = [];
+      t.player.seek.mockImplementation(() => order.push('seek'));
+      t.player.play.mockImplementation(async () => {
+        order.push('play');
+        return true;
+      });
+      const done = t.session.load(source);
+      t.sources[0]?.resolve(loaded());
+      await flush();
+      t.decodes[0]?.resolve(decoded());
+      await flush();
+      t.analyses[0]?.resolve(analysed());
+      await done;
+      return order;
+    }
+
+    it('seeks there before playing', async () => {
+      const t = setup();
+      expect(await loadToEnd(t, youtube(42))).toEqual(['seek', 'play']);
+      expect(t.player.seek).toHaveBeenCalledWith(42);
+      expect(t.store.get()).toMatchObject({ status: 'ready', position: 42 });
+    });
+
+    it('clamps the start to the duration', async () => {
+      const t = setup();
+      await loadToEnd(t, youtube(500));
+      expect(t.player.seek).toHaveBeenCalledWith(180);
+      expect(t.store.get().position).toBe(180);
+    });
+
+    it('does not seek without a start', async () => {
+      const t = setup();
+      expect(await loadToEnd(t, youtube())).toEqual(['play']);
+      expect(t.store.get().position).toBe(0);
+    });
   });
 
   it('a new load after a ready track brings the demo back first', async () => {
