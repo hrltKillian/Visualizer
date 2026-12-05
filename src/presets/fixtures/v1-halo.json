@@ -1,0 +1,183 @@
+{
+  "format": "visualizer-preset",
+  "version": 1,
+  "name": "Halo",
+  "seed": 1243545601,
+  "layers": [
+    {
+      "uid": "aurora",
+      "variant": "background.aurora",
+      "enabled": true,
+      "state": {
+        "values": {
+          "opacity": 1,
+          "blend": "normal",
+          "paletteShift": 0,
+          "warp": 0.9,
+          "brightness": 0.3,
+          "flow": 0.06,
+          "colorPos": 0.15,
+          "scale": 1
+        },
+        "mods": {
+          "warp": {
+            "source": "energy",
+            "amount": 0.3
+          },
+          "brightness": {
+            "source": "level",
+            "amount": 0.15
+          },
+          "flow": {
+            "source": "energy",
+            "amount": 0.25
+          },
+          "colorPos": {
+            "source": "brightness",
+            "amount": 0.25
+          }
+        }
+      }
+    },
+    {
+      "uid": "bars",
+      "variant": "spectrum.radialBars",
+      "enabled": true,
+      "state": {
+        "values": {
+          "opacity": 1,
+          "blend": "add",
+          "paletteShift": 0,
+          "barLength": 0.2,
+          "radius": 0.32,
+          "discGlow": 0.12,
+          "tipBoost": 1.2,
+          "spin": 0.005,
+          "colorPos": 0.45,
+          "tilt": 0.25
+        },
+        "mods": {
+          "barLength": {
+            "source": "level",
+            "amount": 0.2
+          },
+          "radius": {
+            "source": "bass",
+            "amount": 0.12
+          },
+          "discGlow": {
+            "source": "kick",
+            "amount": 0.55
+          },
+          "tipBoost": {
+            "source": "hat",
+            "amount": 0.3
+          },
+          "spin": {
+            "source": "energy",
+            "amount": 0.2
+          },
+          "colorPos": {
+            "source": "brightness",
+            "amount": 0.25
+          }
+        }
+      }
+    },
+    {
+      "uid": "sparks",
+      "variant": "particles.kickBursts",
+      "enabled": true,
+      "state": {
+        "values": {
+          "opacity": 1,
+          "blend": "add",
+          "paletteShift": 0,
+          "trigger": "kick",
+          "burst": 0.045,
+          "speed": 1.8,
+          "drag": 1.8,
+          "life": 1.2,
+          "turbulence": 0.5,
+          "sparkle": 0.15,
+          "size": 2
+        },
+        "mods": {
+          "speed": {
+            "source": "energy",
+            "amount": 0.3
+          },
+          "turbulence": {
+            "source": "flux",
+            "amount": 0.4
+          },
+          "sparkle": {
+            "source": "hat",
+            "amount": 0.5
+          },
+          "size": {
+            "source": "bass",
+            "amount": 0.15
+          }
+        }
+      }
+    }
+  ],
+  "post": {
+    "values": {
+      "exposure": 1,
+      "bloomStrength": 0.9,
+      "bloomRadius": 0.5,
+      "bloomThreshold": 0.9,
+      "trails": 0.06,
+      "chromatic": 0.08,
+      "saturation": 1.15,
+      "vignette": 0.35,
+      "grain": 0.05
+    },
+    "mods": {
+      "bloomStrength": {
+        "source": "energy",
+        "amount": 0.15
+      },
+      "chromatic": {
+        "source": "kick",
+        "amount": 0.25
+      }
+    }
+  },
+  "palette": {
+    "source": "library",
+    "libraryId": "neon-night",
+    "custom": null,
+    "state": {
+      "values": {
+        "shift": 0,
+        "drift": 0.3,
+        "hueShift": 0,
+        "spread": 1,
+        "saturation": 1,
+        "brightness": 1,
+        "flash": 0
+      },
+      "mods": {
+        "shift": {
+          "source": "brightness",
+          "amount": 0.2
+        },
+        "drift": {
+          "source": "snare",
+          "amount": 0.3
+        },
+        "brightness": {
+          "source": "level",
+          "amount": 0.1
+        },
+        "flash": {
+          "source": "kick",
+          "amount": 0.25
+        }
+      }
+    }
+  }
+}

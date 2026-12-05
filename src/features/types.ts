@@ -36,7 +36,7 @@ export interface FeatureFrame {
   values: Record<FeatureId, number>;
   /** Luminance-safe view: flash-kept pulses, slow curves (attack ≥120 ms, release ≥250 ms), eased phases. */
   safe: Record<FeatureId, number>;
-  /** Accepted onset strength in (t - dt, t], 0 if none or seeked. */
+  /** Accepted onset strength in (previous sample time, t], 0 if none or seeked (never re-fires while time is frozen). */
   hits: Record<PulseId, number>;
   safeHits: Record<PulseId, number>;
   /** Last 8 accepted event times (s), -1e3 when empty. */

@@ -4,6 +4,7 @@ import type { Settings } from '../app/settings.ts';
 import type { ResolvedPalette } from '../color/types.ts';
 import type { Tick } from '../core/types.ts';
 import type { FeatureFrame, Profile } from '../features/types.ts';
+import type { LayerImpl, VariantId } from '../layers/types.ts';
 import type { Preset } from '../presets/types.ts';
 
 export const QUALITY_LEVELS = ['max', 'high', 'medium', 'low'] as const;
@@ -28,6 +29,8 @@ export interface RenderInput {
   frame: Readonly<FeatureFrame>;
   settings: Readonly<Settings>;
   profile: Profile;
+  /** Resolved from settings.reducedMotion ('system' reads prefers-reduced-motion). */
+  reducedMotion: boolean;
 }
 
 /** Opaque handle to a prepared (built, compiled, warmed) layer stack. */
@@ -71,4 +74,15 @@ export interface Engine {
   render(input: RenderInput): void;
   stats(): DebugStats;
   dispose(): void;
+}
+
+export interface EngineOptions {
+  /** #stage: the engine owns the canvas inside it (and recreates it on device loss). */
+  host: HTMLElement;
+  /** Registry lookup, injected by main.ts so the engine never imports the layer implementations. */
+  layers: (id: VariantId) => LayerImpl | undefined;
+  quality: QualityLevel;
+  forceWebGL?: boolean;
+  /** Called after a device loss has been recovered (the UI shows a DEVICE_LOST toast). */
+  onDeviceLost?: () => void;
 }

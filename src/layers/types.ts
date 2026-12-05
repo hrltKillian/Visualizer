@@ -1,5 +1,13 @@
 // Layer contract. Only `import type` from three here: the pure catalog depends on this file.
-import type { Camera, Node, Scene, UniformNode, WebGPURenderer } from 'three/webgpu';
+import type {
+  Camera,
+  Node,
+  Scene,
+  TextureNode,
+  UniformArrayNode,
+  UniformNode,
+  WebGPURenderer,
+} from 'three/webgpu';
 import type { Rng, Tick } from '../core/types.ts';
 import type { Backend, QualityProfile } from '../engine/types.ts';
 import type { BeatClock } from '../features/types.ts';
@@ -34,21 +42,32 @@ export interface LayerMeta {
   render: LayerRenderHints;
 }
 
-/** The ONLY shared GPU inputs a layer may read (written by the engine once per frame). */
+/**
+ * The ONLY shared GPU inputs a layer may read (written by the engine once per frame). Typed TSL
+ * nodes: an untyped `Node` exposes no operators in @types/three r187.
+ */
 export interface SharedNodes {
-  spectrum: Node;
-  waveform: Node;
-  /** Whole-track spectrum history, read through gpu/tsl/sample.ts historyAt(t, band). */
-  history: Node;
-  time: Node;
-  motion: Node;
-  beatCount: Node;
-  beatPhase: Node;
-  glow: Node;
-  frameSeed: Node;
-  resolution: Node;
-  paletteBg: Node;
-  paletteAccent: Node;
+  /** BAND_COUNT levels packed 4 per vec4: read through gpu/tsl/audio.ts spectrumAt. */
+  spectrum: UniformArrayNode<'vec4'>;
+  /** WAVE_SIZE samples packed 4 per vec4: read through gpu/tsl/audio.ts waveAt. */
+  waveform: UniformArrayNode<'vec4'>;
+  /** Whole-track spectrum history, read through gpu/tsl/audio.ts historyAt(shared, t, band). */
+  history: TextureNode;
+  /** Heard track time, seconds. */
+  time: Node<'float'>;
+  /** Integrated motion clock, seconds (speed-scaled, frozen while paused). */
+  motion: Node<'float'>;
+  beatCount: Node<'float'>;
+  beatPhase: Node<'float'>;
+  /** settings.intensity (0..2). */
+  glow: Node<'float'>;
+  frameSeed: Node<'uint'>;
+  /** Output size in pixels. */
+  resolution: Node<'vec2'>;
+  /** Linear RGB. */
+  paletteBg: Node<'vec3'>;
+  /** Linear RGB. */
+  paletteAccent: Node<'vec3'>;
 }
 
 export interface LayerContext {
@@ -62,10 +81,13 @@ export interface LayerContext {
   /** Seeded with hashSeed(preset.seed, layer.uid). */
   rng: Rng;
   shared: SharedNodes;
-  /** Shared palette already offset by this layer's paletteShift. */
-  palette(t: Node): Node;
-  /** One uniform per non-rebuild param of the layer (already modulated by the engine). */
-  u: Readonly<Record<string, UniformNode<number>>>;
+  /** Shared palette (linear RGB) at gradient position t, already offset by this layer's paletteShift. */
+  palette(t: Node<'float'>): Node<'vec3'>;
+  /**
+   * One float uniform per non-rebuild param of the layer (already modulated by the engine):
+   * number → value, rate → integrated phase, select → option index, toggle → 0/1.
+   */
+  u: Readonly<Record<string, UniformNode<'float'>>>;
 }
 
 /** What update() sees: no raw feature frame (layers react through params, arrays and events). */
