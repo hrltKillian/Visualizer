@@ -1,6 +1,5 @@
-// Debug folder of the panel: frame stats, live features, the resolved profile and the controls
-// needed to exercise the engine (preset, profile, quality, device loss).
-import { SETTINGS_SCHEMA, type Settings } from '../../app/settings.ts';
+// Debug folder of the panel: frame stats, live features, the analysed track with the resolved
+// profile, and the controls needed to exercise the engine (preset, device loss).
 import type { Actions, AppState } from '../../app/types.ts';
 import type { Store } from '../../core/types.ts';
 import type { Engine } from '../../engine/types.ts';
@@ -38,15 +37,8 @@ export function mountDebugSection(panel: PanelApi, deps: DebugSectionDeps): () =
   const { engine, store, actions } = deps;
   const root = panel.folder('Debug');
   const feature = (view: 'values' | 'safe', id: FeatureId) => () => deps.frame()?.[view][id] ?? 0;
-
-  const setting = <K extends 'profile' | 'quality'>(key: K): void => {
-    root.param(
-      SETTINGS_SCHEMA[key],
-      () => store.get().settings[key],
-      // The list only offers the schema's options, and setSetting sanitizes anyway.
-      (value) => actions.setSetting(key, value as Settings[K]),
-    );
-  };
+  // The demo has no analysis: its track monitors read 0.
+  const analysis = () => store.get().analysis;
 
   root.param(
     PRESET_PARAM,
@@ -55,8 +47,6 @@ export function mountDebugSection(panel: PanelApi, deps: DebugSectionDeps): () =
       if (typeof value === 'string') actions.applyPreset(value);
     },
   );
-  setting('profile');
-  setting('quality');
   if (deps.loseDevice) root.button('Lose GPU device', deps.loseDevice);
 
   const renderer = root.folder(`Renderer · ${BACKEND_LABELS[engine.backend]}`);
@@ -77,23 +67,25 @@ export function mountDebugSection(panel: PanelApi, deps: DebugSectionDeps): () =
     features.monitor(`${label} (safe)`, feature('safe', id));
   }
 
-  const beat = root.folder('Beat & profile');
-  beat.monitor('BPM', () => deps.frame()?.beat.bpm ?? 0);
-  beat.monitor('Confidence', () => deps.frame()?.beat.confidence ?? 0);
-  beat.monitor('Reactivity', () => deps.profile().reactivity);
-  beat.monitor('Kick threshold', () => deps.profile().onsetThreshold.kick);
-  beat.monitor('Snare threshold', () => deps.profile().onsetThreshold.snare);
-  beat.monitor('Hat threshold', () => deps.profile().onsetThreshold.hat);
+  // Monitors are numeric only (PanelApi): the resolved profile shows through its values.
+  const track = root.folder('Track');
+  track.monitor('BPM', () => analysis()?.bpm ?? 0);
+  track.monitor('Beat confidence', () => analysis()?.beatConfidence ?? 0);
+  track.monitor('Decode (ms)', () => analysis()?.decodeMs ?? 0);
+  track.monitor('Analysis (ms)', () => analysis()?.analysisMs ?? 0);
+  track.monitor('Reactivity', () => deps.profile().reactivity);
+  track.monitor('Kick threshold', () => deps.profile().onsetThreshold.kick);
+  track.monitor('Snare threshold', () => deps.profile().onsetThreshold.snare);
+  track.monitor('Hat threshold', () => deps.profile().onsetThreshold.hat);
 
-  // Inputs only re-read on refresh (monitors poll by themselves): P, D or another view may change them.
-  const refresh = (): void => root.refresh();
-  const unsubscribes = [
-    store.select((state) => state.presetOriginId, refresh),
-    store.select((state) => state.settings, refresh),
-  ];
+  // The preset row only re-reads on refresh (monitors poll by themselves): P may change it.
+  const unsubscribe = store.select(
+    (state) => state.presetOriginId,
+    () => root.refresh(),
+  );
 
   return () => {
-    for (const unsubscribe of unsubscribes) unsubscribe();
+    unsubscribe();
     root.dispose();
   };
 }

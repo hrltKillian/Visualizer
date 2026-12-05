@@ -1,6 +1,7 @@
 // How the music is READ (envelope times, onset thresholds, pulse decays). Every concrete profile
 // is a set of overrides on ONE complete base, so no Record ever has a hole (plan §6.4).
 import type { CurveId, FeatureTimeline, HitId, TrackStats } from '../analysis/types.ts';
+import { DEFAULT_ONSET_THRESHOLDS } from '../analysis/types.ts';
 import type { PulseId } from './sources.ts';
 import type { EnvelopeTimes, Profile, ProfileId } from './types.ts';
 
@@ -21,7 +22,7 @@ function ms(attack: number, release: number): EnvelopeTimes {
 
 /** The complete base every profile overrides (rock/pop uses most of it as is). */
 export const BASE_PROFILE: Readonly<ProfileValues> = {
-  onsetThreshold: { kick: 0.25, snare: 0.25, hat: 0.3 },
+  onsetThreshold: DEFAULT_ONSET_THRESHOLDS,
   envelopes: {
     level: ms(15, 250),
     // The analysis already smooths energy over 2 s: this only removes the last ripples.
@@ -81,12 +82,20 @@ export const PROFILES: Readonly<Record<GenreProfileId, Profile>> = {
   }),
 };
 
-// Auto rules. bassRatio is the share of power in 30–150 Hz (0..1); fluxMean is the mean of the
-// 0..1 flux curve; onsetRate counts onsets accepted at the base thresholds.
+// Auto rules. bassRatio is the share of power in 30–150 Hz (0..1); fluxMean is the transient
+// share of the raw flux (0..1, analysis/stats.ts); onsetRate counts onsets accepted at the base
+// thresholds.
 const CALM_MAX_KICK_RATE = 0.8;
 const CALM_MAX_DYNAMIC_RANGE_DB = 12;
 const CALM_MAX_BPM = 95;
-const CALM_MAX_FLUX_MEAN = 0.2;
+/**
+ * Calm material only wobbles around its moving mean (fluxMean ≈ 0.02–0.05: noise, sustained pads
+ * over a noise floor; ≈ 0.001 for a clean digital pad, whose flux stays under FLUX_FLOOR);
+ * percussive material is mostly spikes (synthetic drum loops ≈ 0.47, sparse click tracks ≈ 0.25).
+ * 0.12 sits between, nearer the calm side. Guarded by analysis/stats.test.ts and, end to end, by
+ * analysis/analyzeTrack.test.ts (pad → calm, 128 BPM drum loop → electronic).
+ */
+export const CALM_MAX_FLUX_MEAN = 0.12;
 const ELECTRONIC_MIN_CONFIDENCE = 0.6;
 const HIGH_BASS_RATIO = 0.45;
 /** Four-on-the-floor: one kick per beat, give or take 25 %. */

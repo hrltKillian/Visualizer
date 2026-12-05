@@ -1,0 +1,7 @@
+/* The panel dock (laid out in tweakpane-theme.css) stacked above the cards and kept clear of the
+   transport bar. #ui raises the specificity: Tweakpane's theme file may load later. */
+
+#ui .panel-dock {
+  z-index: var(--z-panel);
+  max-height: calc(100% - 3 * var(--gap) - var(--transport-h));
+}

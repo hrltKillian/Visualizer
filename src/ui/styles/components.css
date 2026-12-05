@@ -1,0 +1,269 @@
+/* Shared UI components (glass, cards, buttons, ranges, chips, keys) and the fade every view uses.
+   Colours, radii, type and motion come from tokens.css; the chrome layout constants live here. */
+
+#ui {
+  --gap: 16px;
+  --transport-h: 56px;
+  --shadow: 0 16px 48px rgba(0, 0, 0, 0.36), inset 0 1px 0 rgba(255, 255, 255, 0.05);
+  --mono: ui-monospace, "SF Mono", SFMono-Regular, Menlo, monospace;
+
+  /* Stacking order inside #ui, bottom to top. */
+  --z-chrome: 1;
+  --z-panel: 2;
+  --z-gate: 3;
+  --z-toasts: 4;
+  --z-dialog: 5;
+  --z-drop: 6;
+}
+
+/* setVisible() toggles .is-visible (and inert). A view sets --fade-from for its own entrance, and
+   --fade-out / --fade-wait to swap in turn with views sharing its place (see .card). */
+.fade {
+  opacity: 0;
+  visibility: hidden;
+  transform: var(--fade-from, none);
+  transition:
+    opacity var(--fade-out, var(--dur)) var(--ease),
+    transform var(--fade-out, var(--dur)) var(--ease),
+    visibility 0s linear var(--fade-out, var(--dur));
+}
+
+.fade.is-visible {
+  opacity: 1;
+  visibility: visible;
+  transform: none;
+  transition-delay: var(--fade-wait, 0s), var(--fade-wait, 0s), 0s;
+}
+
+/* The Fullscreen API fallback (body class from platform/fullscreen.ts) hides the player chrome. */
+body.is-pseudo-fullscreen .player-chrome {
+  opacity: 0;
+  visibility: hidden;
+}
+
+.glass {
+  border: 1px solid var(--hairline);
+  background: var(--glass);
+  box-shadow: var(--shadow);
+  -webkit-backdrop-filter: var(--glass-blur);
+  backdrop-filter: var(--glass-blur);
+}
+
+/* Landing, loading and error share this box. They swap in turn, never overlapping: the outgoing
+   card leaves fast and the incoming one waits for it (the start gate does the same). */
+.card {
+  --fade-from: scale(0.98);
+  --fade-out: var(--dur-fast);
+  --fade-wait: var(--dur-fast);
+  position: absolute;
+  inset: 0;
+  z-index: var(--z-chrome);
+  box-sizing: border-box;
+  display: flex;
+  flex-direction: column;
+  justify-content: center;
+  gap: 20px;
+  width: min(400px, calc(100% - 2 * var(--gap)));
+  height: fit-content;
+  min-height: 248px;
+  margin: auto;
+  padding: 28px;
+  border-radius: var(--radius-l);
+  pointer-events: auto;
+}
+
+.icon {
+  flex: none;
+  width: 18px;
+  height: 18px;
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 1.75;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+
+.icon-filled {
+  fill: currentColor;
+  stroke-width: 1.5;
+}
+
+.btn {
+  appearance: none;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  height: 40px;
+  padding: 0 18px;
+  border: 1px solid var(--hairline);
+  border-radius: 999px;
+  background: rgba(255, 255, 255, 0.06);
+  color: var(--text);
+  font: inherit;
+  font-size: var(--fs-s);
+  font-weight: 560;
+  white-space: nowrap;
+  cursor: pointer;
+  transition:
+    background-color var(--dur-fast) var(--ease),
+    transform var(--dur-fast) var(--ease);
+}
+
+.btn:hover {
+  background: rgba(255, 255, 255, 0.11);
+}
+
+.btn .icon {
+  width: 16px;
+  height: 16px;
+}
+
+.btn-primary {
+  border-color: transparent;
+  background: var(--accent);
+  color: var(--bg);
+}
+
+.btn-primary:hover {
+  background: color-mix(in oklab, var(--accent) 85%, white);
+}
+
+.icon-btn {
+  appearance: none;
+  display: inline-grid;
+  flex: none;
+  place-items: center;
+  width: 36px;
+  height: 36px;
+  padding: 0;
+  border: 0;
+  border-radius: 50%;
+  background: transparent;
+  color: var(--text);
+  cursor: pointer;
+  transition:
+    background-color var(--dur-fast) var(--ease),
+    color var(--dur-fast) var(--ease),
+    transform var(--dur-fast) var(--ease);
+}
+
+.icon-btn:hover {
+  background: rgba(255, 255, 255, 0.09);
+}
+
+.icon-btn[aria-pressed="true"] {
+  background: color-mix(in oklab, var(--accent) 18%, transparent);
+  color: var(--accent);
+}
+
+.btn:active,
+.icon-btn:active {
+  transform: scale(0.96);
+}
+
+:is(.btn, .icon-btn, .range, summary):focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: 2px;
+}
+
+/* Native range restyled: --fill (set by the view) paints the part left of the thumb. */
+.range {
+  --fill: 0%;
+  appearance: none;
+  height: 20px;
+  margin: 0;
+  background: transparent;
+  cursor: pointer;
+}
+
+.range::-webkit-slider-runnable-track {
+  height: 4px;
+  border-radius: 2px;
+  background: linear-gradient(
+    to right,
+    var(--text) var(--fill),
+    rgba(255, 255, 255, 0.16) var(--fill)
+  );
+}
+
+.range::-webkit-slider-thumb {
+  appearance: none;
+  width: 12px;
+  height: 12px;
+  margin-top: -4px;
+  border-radius: 50%;
+  background: var(--text);
+  box-shadow: 0 1px 4px rgba(0, 0, 0, 0.45);
+  transition: transform var(--dur-fast) var(--ease);
+}
+
+.range::-moz-range-track {
+  height: 4px;
+  border-radius: 2px;
+  background: rgba(255, 255, 255, 0.16);
+}
+
+.range::-moz-range-progress {
+  height: 4px;
+  border-radius: 2px;
+  background: var(--text);
+}
+
+.range::-moz-range-thumb {
+  width: 12px;
+  height: 12px;
+  border: 0;
+  border-radius: 50%;
+  background: var(--text);
+}
+
+.range:hover::-webkit-slider-thumb {
+  transform: scale(1.2);
+}
+
+.chip {
+  display: inline-flex;
+  align-items: center;
+  height: 22px;
+  padding: 0 9px;
+  border: 1px solid var(--hairline);
+  border-radius: 999px;
+  background: rgba(255, 255, 255, 0.05);
+  font-size: var(--fs-xs);
+  font-weight: 560;
+  font-variant-numeric: tabular-nums;
+  letter-spacing: 0.02em;
+  transition: opacity var(--dur) var(--ease);
+}
+
+#ui kbd {
+  display: inline-grid;
+  place-items: center;
+  box-sizing: border-box;
+  min-width: 22px;
+  height: 22px;
+  padding: 0 6px;
+  border: 1px solid var(--hairline);
+  border-bottom-width: 2px;
+  border-radius: 6px;
+  background: rgba(255, 255, 255, 0.06);
+  color: var(--text);
+  font: inherit;
+  font-size: var(--fs-xs);
+  font-weight: 600;
+  line-height: 1;
+}
+
+.time {
+  font-variant-numeric: tabular-nums;
+}
+
+.visually-hidden {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
+}

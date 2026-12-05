@@ -21,13 +21,59 @@ export interface UiState {
   hidden: boolean;
 }
 
+/** The running load (status 'loading'): the loading screen shows the steps of `kind`. */
+export interface LoadState {
+  /**
+   * Numbers the loads (0 = none): a newer load restarts the loading card's timers even though the
+   * status stays 'loading'.
+   */
+  id: number;
+  kind: TrackSource['kind'] | null;
+  step: LoadStep | null;
+  /** 0..1 progress of the current step; 0 when unknown. */
+  progress: number;
+}
+
+/** No load running (status other than 'loading'). */
+export const NO_LOAD: LoadState = { id: 0, kind: null, step: null, progress: 0 };
+
+/** Points of TrackAnalysis.overview (the seek bar's energy curve). */
+export const OVERVIEW_POINTS = 512;
+
+/** What the UI shows about the analysed track. The timeline itself never enters the store. */
+export interface TrackAnalysis {
+  bpm: number;
+  /** 0..1 */
+  beatConfidence: number;
+  /** OVERVIEW_POINTS values 0..1: the energy curve, max-downsampled, drawn by the seek bar. */
+  overview: Float32Array;
+  /** Wall-clock milliseconds spent decoding, then analysing (debug panel, benchmark). */
+  decodeMs: number;
+  analysisMs: number;
+}
+
+/** A transient notice (storage full, device lost, unsupported drop...). */
+export interface Toast {
+  id: number;
+  title: string;
+  message?: string;
+}
+
 export interface AppState {
   status: Status;
-  load: { step: LoadStep | null; progress: number };
+  load: LoadState;
   error: AppError | null;
+  /** The track being loaded or played (a file's title is known before decoding). */
   track: TrackInfo | null;
+  /** Set when the analysis finishes (status 'ready'), null otherwise. */
+  analysis: TrackAnalysis | null;
+  /** True while the visuals' clock runs: mirrors the player with a track, Space-toggled on the demo. */
   playing: boolean;
-  /** Playback position in seconds, refreshed ~4 Hz for the UI (frames read the clock directly). */
+  /** The autoplay policy refused play(): the "Click to start" overlay is up. */
+  autoplayBlocked: boolean;
+  /** Runtime only (the volume itself is a setting). */
+  muted: boolean;
+  /** Heard position in seconds, refreshed ~4 Hz for the UI (frames read the clock directly). */
   position: number;
   /** The working copy of the look. */
   preset: Preset;
@@ -42,6 +88,8 @@ export interface AppState {
   /** While true, loop.start() refuses to run (the exporter drives frames). */
   exporting: boolean;
   ui: UiState;
+  /** Oldest first; each view entry auto-dismisses. */
+  toasts: readonly Toast[];
 }
 
 // The ONLY way UI modules change anything. Grouped by the phase that delivers them: each phase
@@ -57,26 +105,38 @@ export interface PresetActions {
 
 /** Phase 1 */
 export interface SettingsActions {
+  /** Sanitized against SETTINGS_SCHEMA. A non-zero volume also leaves mute. */
   setSetting<K extends keyof Settings>(key: K, value: Settings[K]): void;
 }
 
-/** Phase 1 (fullscreen and help land with Phase 2's platform and help overlay) */
+/** Phase 1 (dismissToast with Phase 2's toasts) */
 export interface ViewActions {
   toggleUi(): void;
   toggleDrawer(): void;
   togglePanel(): void;
   toggleHelp(): void;
+  /**
+   * Escape: closes the topmost overlay (help, panel, drawer); with none open, cancels a running
+   * load, else dismisses the error card.
+   */
   closeOverlay(): void;
   toggleFullscreen(): void;
+  dismissToast(id: number): void;
 }
 
 /** Phase 2 (YouTube sources in Phase 3) */
 export interface PlaybackActions {
   load(source: TrackSource): void;
   cancelLoad(): void;
+  /** The error card's Retry: loads the last source again. */
+  retryLoad(): void;
+  /** The error card's Back: returns to the landing screen. */
+  dismissError(): void;
+  /** With a track: play/pause the player (from a gesture, this also clears autoplayBlocked). Without: freezes/resumes the demo. */
   togglePlay(): void;
   seek(seconds: number): void;
   seekBy(deltaSeconds: number): void;
+  /** setSetting('volume', volume). */
   setVolume(volume: number): void;
   nudgeVolume(delta: number): void;
   toggleMute(): void;
@@ -114,7 +174,22 @@ export interface ExportActions {
 }
 
 /** The actions available so far: widened by one `& Group` per phase. */
-export type Actions = PresetActions & SettingsActions & ViewActions;
+export type Actions = PresetActions & SettingsActions & ViewActions & PlaybackActions;
+
+/** Runs one cancellable track load at a time (app/session.ts). */
+export interface Session {
+  /**
+   * Unloads the current track (the demo takes over), then source → player → duration check →
+   * decode → analysis → activation → play. Errors land in state.error (status 'error'); a
+   * cancel or a newer load returns quietly. An unsupported file is refused before anything
+   * stops: a toast while a track plays or loads, the error card otherwise. Never rejects.
+   */
+  load(source: TrackSource): Promise<void>;
+  /** Aborts the running load (no-op otherwise); the landing screen comes back. */
+  cancel(): void;
+  /** Loads the last source again (after an error). */
+  retry(): void;
+}
 
 /** Runs inside frameStep after sampling and before rendering. The Director lands here (Phase 9). */
 export type FrameHook = (tick: Tick, frame: Readonly<FeatureFrame>) => void;

@@ -1,0 +1,81 @@
+/* "Click to start": the whole window is the button; a breathing accent disc invites the click. */
+
+.start-gate {
+  position: absolute;
+  inset: 0;
+  z-index: var(--z-gate);
+  /* Replaces the loading card in the centre: swap in turn like .card. */
+  --fade-out: var(--dur-fast);
+  --fade-wait: var(--dur-fast);
+  display: grid;
+  place-content: center;
+  justify-items: center;
+  gap: 12px;
+  width: 100%;
+  height: 100%;
+  margin: 0;
+  padding: var(--gap);
+  border: 0;
+  background: radial-gradient(circle at center, rgba(7, 7, 11, 0.3), rgba(7, 7, 11, 0.72));
+  color: var(--text);
+  font: inherit;
+  cursor: pointer;
+  outline: none;
+  pointer-events: auto;
+}
+
+.start-gate-glyph {
+  display: grid;
+  place-items: center;
+  width: 88px;
+  height: 88px;
+  margin-bottom: 8px;
+  border-radius: 50%;
+  background: var(--accent);
+  box-shadow:
+    0 0 0 10px color-mix(in oklab, var(--accent) 18%, transparent),
+    0 18px 50px rgba(0, 0, 0, 0.45);
+  color: var(--bg);
+  animation: start-gate-breathe 2.4s var(--ease) infinite;
+  transition: transform var(--dur) var(--ease);
+}
+
+.start-gate:hover .start-gate-glyph {
+  transform: scale(1.05);
+}
+
+.start-gate:focus-visible .start-gate-glyph {
+  outline: 2px solid var(--text);
+  outline-offset: 14px;
+}
+
+.start-gate-glyph .icon {
+  width: 34px;
+  height: 34px;
+}
+
+.start-gate-label {
+  font-size: var(--fs-m);
+  font-weight: 600;
+}
+
+.start-gate-title {
+  max-width: min(60ch, 100%);
+  overflow: hidden;
+  color: var(--muted);
+  font-size: var(--fs-s);
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+@keyframes start-gate-breathe {
+  50% {
+    box-shadow:
+      0 0 0 18px color-mix(in oklab, var(--accent) 8%, transparent),
+      0 18px 50px rgba(0, 0, 0, 0.45);
+  }
+}
+
+:root[data-reduced-motion] .start-gate-glyph {
+  animation: none;
+}

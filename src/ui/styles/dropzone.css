@@ -1,0 +1,42 @@
+/* Full-window drop overlay. It never takes the pointer: the drop itself is caught on the window. */
+
+.dropzone {
+  position: absolute;
+  inset: 0;
+  z-index: var(--z-drop);
+  display: grid;
+  padding: var(--gap);
+  background: rgba(4, 4, 8, 0.5);
+  pointer-events: none;
+  -webkit-backdrop-filter: blur(6px);
+  backdrop-filter: blur(6px);
+}
+
+.dropzone-frame {
+  display: grid;
+  place-content: center;
+  justify-items: center;
+  gap: 14px;
+  border: 1.5px dashed color-mix(in oklab, var(--accent) 70%, transparent);
+  border-radius: var(--radius-l);
+  background: color-mix(in oklab, var(--accent) 6%, transparent);
+  transform: scale(0.985);
+  transition: transform var(--dur) var(--ease);
+}
+
+.dropzone.is-visible .dropzone-frame {
+  transform: none;
+}
+
+.dropzone-frame .icon {
+  width: 40px;
+  height: 40px;
+  color: var(--accent);
+}
+
+.dropzone-label {
+  margin: 0;
+  font-size: var(--fs-l);
+  font-weight: 600;
+  letter-spacing: -0.01em;
+}
