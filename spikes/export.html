@@ -1,0 +1,45 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <meta name="color-scheme" content="dark" />
+    <title>Spike B: export</title>
+    <style>
+      body {
+        margin: 0;
+        padding: 16px;
+        display: grid;
+        gap: 12px;
+        font: 14px/1.4 system-ui, sans-serif;
+        background: #111;
+        color: #ddd;
+      }
+      canvas,
+      video {
+        width: 100%;
+        max-width: 960px;
+        height: auto;
+        aspect-ratio: 16 / 9;
+        background: #000;
+      }
+      pre {
+        margin: 0;
+        white-space: pre-wrap;
+      }
+    </style>
+  </head>
+  <body>
+    <canvas id="stage"></canvas>
+    <div>
+      <button id="export-a" type="button" disabled>Export A (CanvasSource)</button>
+      <button id="export-b" type="button" disabled>Export B (readback)</button>
+      <!-- biome-ignore lint/a11y/useValidAnchor: export.ts sets href to the exported file's blob URL -->
+      <a id="download" hidden>Download</a>
+    </div>
+    <pre id="status">Initialising renderer…</pre>
+    <!-- biome-ignore lint/a11y/useMediaCaption: synthetic test tone with clicks, nothing to caption -->
+    <video id="preview" controls></video>
+    <script type="module" src="./export.ts"></script>
+  </body>
+</html>
