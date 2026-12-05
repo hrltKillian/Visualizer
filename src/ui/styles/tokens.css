@@ -23,11 +23,11 @@
   --dur: 240ms;
 }
 
-@media (prefers-reduced-motion: reduce) {
-  :root {
-    --dur-fast: 0ms;
-    --dur: 0ms;
-  }
+/* The one place motion is switched off: the app sets data-reduced-motion on <html> when the system
+   preference or the setting asks for it. Looping animations stop in their own files. */
+:root[data-reduced-motion] {
+  --dur-fast: 0ms;
+  --dur: 0ms;
 }
 
 html,

@@ -1,0 +1,42 @@
+/* Landing card: the wordmark, the file picker and the shortcut hint, centred. */
+
+.landing {
+  align-items: center;
+  text-align: center;
+}
+
+.landing-head {
+  display: grid;
+  gap: 8px;
+}
+
+.landing-wordmark {
+  margin: 0;
+  background: linear-gradient(
+    100deg,
+    var(--text) 30%,
+    color-mix(in oklab, var(--accent) 75%, white)
+  );
+  -webkit-background-clip: text;
+  background-clip: text;
+  color: transparent;
+  font-size: var(--fs-l);
+  font-weight: 650;
+  letter-spacing: -0.02em;
+  line-height: 1.15;
+}
+
+.landing-lead {
+  margin: 0;
+  color: var(--muted);
+  font-size: var(--fs-m);
+}
+
+.landing-hint {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  margin: 0;
+  color: var(--muted);
+  font-size: var(--fs-xs);
+}

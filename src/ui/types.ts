@@ -38,6 +38,8 @@ export interface ShortcutMatch {
   code?: string;
   shift?: boolean;
   alt?: boolean;
+  /** Also fire on auto-repeat while the key is held (seek, volume, AV offset). Default false. */
+  repeat?: boolean;
 }
 
 export interface Shortcut {

@@ -1,0 +1,160 @@
+/* Transport bar: a bottom glass pill. The seek bar stacks three copies of the energy curve (base,
+   hover preview, played in the accent), each clipped by a CSS variable the view sets. */
+
+.transport {
+  --fade-from: translateY(8px);
+  position: absolute;
+  right: 0;
+  bottom: var(--gap);
+  left: 0;
+  z-index: var(--z-chrome);
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  box-sizing: border-box;
+  width: min(960px, calc(100% - 2 * var(--gap)));
+  height: var(--transport-h);
+  margin: 0 auto;
+  padding: 0 10px;
+  border-radius: var(--radius-l);
+  pointer-events: auto;
+}
+
+/* Doubled class: components.css may load after this file and also styles .icon-btn. */
+.icon-btn.transport-play {
+  width: 40px;
+  height: 40px;
+  background: var(--accent);
+  color: var(--bg);
+}
+
+.icon-btn.transport-play:hover {
+  background: color-mix(in oklab, var(--accent) 85%, white);
+}
+
+.transport .time {
+  flex: none;
+  min-width: 34px;
+  color: var(--muted);
+  font-size: var(--fs-xs);
+  text-align: center;
+}
+
+.seek {
+  --played: 0%;
+  --hover: 0%;
+  position: relative;
+  flex: 1;
+  min-width: 80px;
+  height: 34px;
+  border-radius: 6px;
+  cursor: pointer;
+  outline: none;
+  touch-action: none;
+}
+
+.seek:focus-visible {
+  box-shadow: 0 0 0 2px var(--accent);
+}
+
+.seek-curve {
+  position: absolute;
+  inset: 0;
+  display: block;
+  width: 100%;
+  height: 100%;
+  pointer-events: none;
+}
+
+.seek-base {
+  fill: rgba(255, 255, 255, 0.2);
+}
+
+.seek-hover {
+  clip-path: inset(0 calc(100% - var(--hover)) 0 0);
+  fill: rgba(255, 255, 255, 0.42);
+  opacity: 0;
+  transition: opacity var(--dur-fast) var(--ease);
+}
+
+.seek-played {
+  /* Negative top/bottom insets leave room for the glow. */
+  clip-path: inset(-8px calc(100% - var(--played)) -8px 0);
+  fill: var(--accent);
+  filter: drop-shadow(0 0 6px color-mix(in oklab, var(--accent) 45%, transparent));
+}
+
+.seek-head {
+  position: absolute;
+  top: 3px;
+  bottom: 3px;
+  left: var(--played);
+  width: 2px;
+  margin-left: -1px;
+  border-radius: 1px;
+  background: var(--text);
+  box-shadow: 0 0 8px rgba(255, 255, 255, 0.5);
+  pointer-events: none;
+}
+
+.seek-tip {
+  position: absolute;
+  bottom: calc(100% + 12px);
+  left: clamp(20px, var(--hover), calc(100% - 20px));
+  padding: 3px 7px;
+  border: 1px solid var(--hairline);
+  border-radius: 6px;
+  background: rgba(10, 10, 16, 0.88);
+  font-size: var(--fs-xs);
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+  opacity: 0;
+  pointer-events: none;
+  transform: translate(-50%, 4px);
+  transition:
+    opacity var(--dur-fast) var(--ease),
+    transform var(--dur-fast) var(--ease);
+}
+
+.seek.is-hovering .seek-hover,
+.seek.is-dragging .seek-hover {
+  opacity: 1;
+}
+
+.seek.is-hovering .seek-tip,
+.seek.is-dragging .seek-tip {
+  opacity: 1;
+  transform: translate(-50%, 0);
+}
+
+.transport-volume {
+  display: flex;
+  flex: none;
+  align-items: center;
+  gap: 4px;
+}
+
+.transport-volume .range {
+  width: 84px;
+  transition: opacity var(--dur-fast) var(--ease);
+}
+
+.transport-volume.is-muted .range {
+  opacity: 0.4;
+}
+
+.transport-sep {
+  flex: none;
+  width: 1px;
+  height: 20px;
+  margin: 0 2px;
+  background: var(--hairline);
+}
+
+@media (max-width: 640px) {
+  .transport .time,
+  .transport-volume .range,
+  .transport-sep {
+    display: none;
+  }
+}
