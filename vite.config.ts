@@ -1,10 +1,11 @@
 import { defineConfig } from 'vitest/config';
+import { localApi } from './server/plugin.ts';
 
 export default defineConfig({
-  // Phase 3 registers the local yt-dlp API plugin here: plugins: [localApi()].
-  plugins: [],
+  plugins: [localApi()],
   server: {
     // The local API must never be readable from another origin (see server/guard.ts).
+    // host and allowedHosts keep their defaults: Vite's host check blocks DNS rebinding.
     cors: false,
   },
   worker: { format: 'es' },
