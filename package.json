@@ -1,0 +1,35 @@
+{
+  "name": "visualizer",
+  "private": true,
+  "version": "0.0.0",
+  "description": "Local YouTube/audio-file music visualizer (three.js WebGPU + TSL)",
+  "type": "module",
+  "packageManager": "pnpm@11.20.0",
+  "engines": {
+    "node": ">=24"
+  },
+  "scripts": {
+    "dev": "vite",
+    "build": "vite build",
+    "preview": "vite preview",
+    "typecheck": "tsc -p tsconfig.json && tsc -p tsconfig.node.json",
+    "test": "vitest",
+    "check": "biome ci . && pnpm typecheck && vitest run",
+    "fix": "biome check --write ."
+  },
+  "dependencies": {
+    "@tweakpane/plugin-essentials": "0.2.1",
+    "mediabunny": "~1.66.5",
+    "three": "~0.187.0",
+    "tweakpane": "4.0.5"
+  },
+  "devDependencies": {
+    "@biomejs/biome": "2.6.10",
+    "@tweakpane/core": "2.0.5",
+    "@types/node": "^24.19.4",
+    "@types/three": "~0.187.0",
+    "typescript": "^7.0.2",
+    "vite": "^8.4.1",
+    "vitest": "^5.1.2"
+  }
+}
