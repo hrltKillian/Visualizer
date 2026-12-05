@@ -71,9 +71,9 @@ Visualizer/
 ├─ src/
 │  ├─ main.ts                      # racine de composition : câblage uniquement
 │  ├─ core/                        # pur : math rng clock store storage debounce
-│  ├─ app/                         # state settings actions session frameStep loop bindings persist queue (director en phase 9)
+│  ├─ app/                         # state settings actions session frameStep loop bindings trackSwitch playerSync persist toasts queue (director en phase 9)
 │  ├─ audio/                       # apiClient sources decode player mediaClock
-│  ├─ analysis/                    # DSP pur, en Worker : types fft window bands stft normalize onsets beats stats analyzeTrack analyze.worker runAnalysis (sections en phase 9)
+│  ├─ analysis/                    # DSP pur, en Worker : types fft hann bands stft normalize onsets beats stats analyzeTrack analyze.worker runAnalysis (sections en phase 9)
 │  ├─ features/                    # échantillonnage pur : sources types sampling envelope waveform flashLimiter profiles sampler demoTimeline
 │  ├─ params/                      # pur : schema modulation paramSet sanitize
 │  ├─ color/                       # pur : oklab bake extract palettes palette.params resolve
@@ -85,9 +85,9 @@ Visualizer/
 │  │                               # chaque variante = <nom>.params.ts (pur) + <nom>.ts (TSL)
 │  ├─ export/                      # chunk chargé à la demande, seul import de mediabunny : types formats codecs grab exporter
 │  ├─ platform/                    # fullscreen wakeLock mediaSession reducedMotion
-│  └─ ui/                          # styles/ dom toasts errorCard landing loading transport trackInfo dropzone
+│  └─ ui/                          # styles/ dom toasts errorCard landing loading transport trackInfo dropzone startGate
 │                                  # controls/{fromSchema,simpleControls,presetPicker,palettePicker} shortcuts helpOverlay autoHide queueDrawer exportDialog
-│                                  # panel/tweakpane.ts (SEUL import de tweakpane) + {layers,post,palette,settings,library,debug}Section.ts
+│                                  # panel/tweakpane.ts (SEUL import de tweakpane) + panelHost + {layers,post,palette,settings,library,debug}Section.ts
 └─ tests/architecture.test.ts      # frontières d'import, tokens interdits, parité catalog↔registry, presets intégrés stables, limites
 ```
 
@@ -262,7 +262,7 @@ interface Actions { load, cancelLoad, togglePlay, seek, setVolume, nudgeAvOffset
   - Détecteurs : kick 40–120 Hz, snare 1–4 kHz, hat 7–16 kHz (heuristiques, affichées comme low/mid/high hits).
 - **Normalisation relative au morceau :**
   - spectre : une seule référence p98 et une fenêtre de 48 dB ;
-  - courbes : p5 → 0, p98 → 1 ;
+  - courbes : p5 → 0, p98 → 1, percentiles pris sur les seules images audibles (≥ −70 dB), avec un plancher à 48 dB sous le niveau fort et une plage minimale de 12 dB pour les courbes en dB (voir decisions.md, phase 2) ;
   - energy : lissage de 2 s de (level + bass) ;
   - brightness : centroïde, en échelle log de 200 Hz à 8 kHz.
 - **Onsets :** log-flux par bande, picking non causal à la librosa (fenêtres max 30 ms, moyenne 100 ms, attente 120/100/60 ms). Tous les candidats ≥ 0,05 sont stockés ; le profil filtre à l'exécution.
