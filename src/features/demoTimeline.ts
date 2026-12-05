@@ -43,6 +43,8 @@ const MAX_FREQUENCY_HZ = 16000;
 // The synthetic curves cannot measure these: plausible club-music values.
 const BEAT_CONFIDENCE = 0.95;
 const BASS_RATIO = 0.55;
+/** Transient share of the raw flux (TrackStats.fluxMean): the analysed drum-loop fixture reads 0.47. */
+const FLUX_MEAN = 0.47;
 // Curves are rescaled like the analysis does it (track-relative percentiles).
 const LOW_PERCENTILE = 0.05;
 const HIGH_PERCENTILE = 0.98;
@@ -106,7 +108,7 @@ export function createDemoTrack(durationS = 64, bpm = 128): DemoTrack {
       dynamicRangeDb: 20 * Math.log10(DROP_GAIN / BREAK_GAIN),
       bassRatio: BASS_RATIO,
       meanLevel: mean(curves.level),
-      fluxMean: mean(curves.flux),
+      fluxMean: FLUX_MEAN,
     },
     sections: null,
   };
