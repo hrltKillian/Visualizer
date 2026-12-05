@@ -4,11 +4,10 @@ import './styles/errorCard.css';
 import { type AppError, ERROR_TEXT, type ErrorAction } from '../../shared/errors.ts';
 import type { Actions, AppState } from '../app/types.ts';
 import type { Store } from '../core/types.ts';
+import { copyButton } from './copyButton.ts';
 import { el, icon, setVisible, unmounter, watch } from './dom.ts';
 
 const BACK: ErrorAction = { kind: 'back' };
-/** How long a copy button reads "Copied" before its label returns. */
-const COPIED_MS = 1600;
 // One error card per page, so fixed ids are unique.
 const TITLE_ID = 'error-card-title';
 const MESSAGE_ID = 'error-card-message';
@@ -42,6 +41,13 @@ export function messageParts(message: string): MessagePart[] {
     .filter((part) => part.text !== '');
 }
 
+/** An ERROR_TEXT message as nodes, its `code` parts as <code> (error card, health banner). */
+export function messageNodes(message: string): (string | HTMLElement)[] {
+  return messageParts(message).map((part) =>
+    part.code ? el('code', { text: part.text }) : part.text,
+  );
+}
+
 /**
  * A Mount (ui/types.ts) typed down to the two actions the card calls: the GPU_UNAVAILABLE screen
  * (main.ts) mounts it with no other action available.
@@ -56,34 +62,16 @@ export const mountErrorCard = (
     attrs: { role: 'alertdialog', 'aria-labelledby': TITLE_ID, 'aria-describedby': MESSAGE_ID },
   });
 
-  const copy = (button: HTMLButtonElement, text: string, label: string): void => {
-    const flash = (message: string): void => {
-      // Pinned width: the shorter label must not shift the row.
-      button.style.minWidth = `${button.offsetWidth}px`;
-      button.textContent = message;
-      window.setTimeout(() => {
-        button.textContent = label;
-      }, COPIED_MS);
-    };
-    navigator.clipboard.writeText(text).then(
-      () => flash('Copied'),
-      () => flash('Copy failed'),
-    );
-  };
-
   const button = (action: ErrorAction, primary: boolean): HTMLButtonElement => {
     const label = actionLabel(action);
-    const node = el('button', {
-      class: primary ? 'btn btn-primary' : 'btn',
+    const className = primary ? 'btn btn-primary' : 'btn';
+    if (action.kind === 'copy') return copyButton(action.text, label, className);
+    return el('button', {
+      class: className,
       text: label,
       attrs: { type: 'button' },
+      on: { click: action.kind === 'retry' ? actions.retryLoad : actions.dismissError },
     });
-    node.addEventListener('click', () => {
-      if (action.kind === 'copy') copy(node, action.text, label);
-      else if (action.kind === 'retry') actions.retryLoad();
-      else actions.dismissError();
-    });
-    return node;
   };
 
   const render = (error: AppError | null): void => {
@@ -94,13 +82,7 @@ export const mountErrorCard = (
       el('span', { class: 'error-mark' }, [icon('alert')]),
       el('div', { class: 'error-text' }, [
         el('h2', { class: 'error-title', text: title, attrs: { id: TITLE_ID } }),
-        el(
-          'p',
-          { class: 'error-message', attrs: { id: MESSAGE_ID } },
-          messageParts(message).map((part) =>
-            part.code ? el('code', { text: part.text }) : part.text,
-          ),
-        ),
+        el('p', { class: 'error-message', attrs: { id: MESSAGE_ID } }, messageNodes(message)),
       ]),
       ...(action?.kind === 'copy'
         ? [el('code', { class: 'error-command', text: action.text })]

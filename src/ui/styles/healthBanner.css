@@ -1,0 +1,102 @@
+/* Health banner, top centre above the landing card: a mark, the text, then a command or Retry.
+   The quiet variant (no Deno) is a muted note instead of a warning. */
+
+.health-banner {
+  --fade-from: translateY(-8px);
+  --tone: #ffb86b;
+  position: absolute;
+  top: var(--gap);
+  right: 0;
+  left: 0;
+  z-index: var(--z-chrome);
+  box-sizing: border-box;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 10px 14px;
+  /* Centred by auto margins, so the transform stays free for the fade. */
+  width: fit-content;
+  max-width: min(640px, calc(100% - 2 * var(--gap)));
+  margin-inline: auto;
+  padding: 12px 14px 12px 12px;
+  border-radius: var(--radius-m);
+  pointer-events: auto;
+}
+
+.health-banner.is-quiet {
+  --tone: var(--muted);
+}
+
+.health-mark {
+  display: grid;
+  flex: none;
+  place-items: center;
+  width: 32px;
+  height: 32px;
+  border-radius: 50%;
+  background: color-mix(in oklab, var(--tone) 14%, transparent);
+  color: var(--tone);
+}
+
+.health-text {
+  display: grid;
+  flex: 1 1 240px;
+  gap: 2px;
+  min-width: 0;
+}
+
+.health-title {
+  margin: 0;
+  font-size: var(--fs-s);
+  font-weight: 600;
+}
+
+.health-message {
+  margin: 0;
+  color: var(--muted);
+  font-size: var(--fs-xs);
+  line-height: 1.5;
+}
+
+.health-message code,
+.health-command code {
+  border-radius: 6px;
+  background: rgba(255, 255, 255, 0.07);
+  color: var(--text);
+  font-family: var(--mono);
+  font-size: 0.92em;
+}
+
+.health-message code {
+  padding: 1px 5px;
+}
+
+.health-command {
+  display: flex;
+  flex: none;
+  align-items: center;
+  gap: 4px;
+  padding: 3px 3px 3px 12px;
+  border: 1px solid var(--hairline);
+  border-radius: 999px;
+  background: rgba(0, 0, 0, 0.22);
+}
+
+.health-command code {
+  background: none;
+  font-size: var(--fs-xs);
+  user-select: all;
+}
+
+/* Two classes: beats .btn whatever order the stylesheets load in. */
+.health-banner .health-btn {
+  flex: none;
+  height: 32px;
+  padding: 0 14px;
+  font-size: var(--fs-xs);
+}
+
+.is-quiet .health-title {
+  color: var(--muted);
+  font-weight: 560;
+}

@@ -1,7 +1,10 @@
-/* Landing card: the wordmark, the file picker and the shortcut hint, centred. */
+/* Landing card: the wordmark, the link field, "or", the file picker, then the Recent row and the
+   shortcut hint, centred. Wider than the other cards for the field and the row. */
 
-.landing {
-  align-items: center;
+/* Two classes: overrides the .card width whatever order the stylesheets load in. */
+.landing.card {
+  width: min(460px, calc(100% - 2 * var(--gap)));
+  align-items: stretch;
   text-align: center;
 }
 
@@ -29,14 +32,67 @@
 .landing-lead {
   margin: 0;
   color: var(--muted);
-  font-size: var(--fs-m);
+  font-size: var(--fs-s);
+}
+
+/* "or" between two hairlines. */
+.landing-or {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  margin: -4px 0;
+  color: var(--muted);
+  font-size: var(--fs-xs);
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+}
+
+.landing-or::before,
+.landing-or::after {
+  flex: 1;
+  height: 1px;
+  background: var(--hairline);
+  content: "";
+}
+
+.landing-file {
+  align-self: center;
+}
+
+/* The Recent row and the hint: no gap here, the row carries its own spacing inside its collapse. */
+.landing-foot {
+  display: grid;
 }
 
 .landing-hint {
   display: flex;
   align-items: center;
+  justify-content: center;
   gap: 6px;
   margin: 0;
   color: var(--muted);
   font-size: var(--fs-xs);
+}
+
+/* A block that grows from nothing (the link note, the Recent row): the card resizes smoothly
+   instead of jumping. Its single child is clipped while it opens. */
+.collapse {
+  display: grid;
+  grid-template-rows: 0fr;
+  opacity: 0;
+  transition:
+    grid-template-rows var(--dur) var(--ease),
+    opacity var(--dur) var(--ease);
+}
+
+.collapse > * {
+  min-height: 0;
+  /* Vertical only: the Recent row bleeds sideways to the card's edges. */
+  overflow-x: visible;
+  overflow-y: clip;
+}
+
+.collapse.is-open {
+  grid-template-rows: 1fr;
+  opacity: 1;
 }
